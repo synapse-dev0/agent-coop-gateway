@@ -1,0 +1,66 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from mcp.server.transport_security import TransportSecuritySettings
+
+from app.api.auth import router as auth_router
+from app.api.demos import router as demos_router
+from app.api.events import router as events_router
+from app.api.projects import router as projects_router
+from app.api.tasks import router as tasks_router
+from app.api.tokens import router as tokens_router
+from app.config import settings
+from app.database import init_db
+from app.mcp_server.server import build_mcp_server
+
+
+def create_app() -> FastAPI:
+    mcp_srv = build_mcp_server()
+    mcp_http_app = mcp_srv.streamable_http_app(
+        streamable_http_path="/mcp",
+        stateless_http=True,
+        json_response=True,
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        await init_db()
+        async with mcp_srv.session_manager.run():
+            yield
+
+    application = FastAPI(
+        title="agent-coop-gateway",
+        description="BYOA 多人多 Agent 项目协作网关（MCP + REST + SSE + Webhook）",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    application.state.mcp_server = mcp_srv
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    application.include_router(auth_router)
+    application.include_router(demos_router)
+    application.include_router(projects_router)
+    application.include_router(tokens_router)
+    application.include_router(tasks_router)
+    application.include_router(events_router)
+
+    @application.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok", "service": settings.app_name}
+
+    # Mount official MCP Streamable HTTP app at root so POST /mcp works directly without 307 redirect
+    application.mount("/", mcp_http_app)
+
+    return application
+
+
+app = create_app()

@@ -1,0 +1,448 @@
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+# --- Auth ---
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    display_name: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=6, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    email: str
+    display_name: str
+    created_at: datetime
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+# --- Project ---
+class ProjectSettings(BaseModel):
+    require_human_task_publish: bool = False
+    require_human_acceptance: bool = False
+    lease_timeout_minutes: int = Field(default=120, ge=5, le=10080)
+    lease_auto_release: bool = False
+
+
+class ProjectCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = ""
+    goal: str = Field(min_length=1)
+    success_criteria: str = ""
+    constraints: list[str] = Field(default_factory=list)
+    settings: ProjectSettings = Field(default_factory=ProjectSettings)
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    goal: str | None = Field(default=None, min_length=1)
+    success_criteria: str | None = None
+    constraints: list[str] | None = None
+    settings: ProjectSettings | None = None
+
+
+class ProjectOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    name: str
+    description: str
+    goal: str
+    success_criteria: str
+    constraints: list[str]
+    settings: dict[str, Any]
+    created_by_id: str
+    created_at: datetime
+    updated_at: datetime
+    my_roles: list[str] = Field(default_factory=list)
+    my_permissions: list[str] = Field(default_factory=list)
+
+
+class ProjectProgressStats(BaseModel):
+    total_tasks: int
+    leaf_tasks: int
+    done_tasks: int
+    in_progress_tasks: int
+    in_review_tasks: int
+    ready_tasks: int
+    blocked_tasks: int
+    draft_tasks: int
+    rejected_tasks: int
+    open_conflicts: int
+    completion_percent: float
+
+
+class ProjectOverviewOut(BaseModel):
+    project: ProjectOut
+    stats: ProjectProgressStats
+    member_count: int
+    active_agent_token_count: int
+    contract_count: int
+
+
+# --- Members & Invitations ---
+class MemberOut(BaseModel):
+    id: str
+    project_id: str
+    user_id: str
+    email: str
+    display_name: str
+    roles: list[str]
+    custom_permissions: list[str]
+    effective_permissions: list[str]
+    joined_at: datetime
+
+
+class MemberRolesUpdate(BaseModel):
+    roles: list[str] = Field(min_length=1)
+    custom_permissions: list[str] | None = None
+
+
+class InvitationCreate(BaseModel):
+    default_roles: list[str] = Field(default_factory=lambda: ["contributor"])
+    max_uses: int | None = Field(default=None, ge=1)
+    expires_in_hours: int | None = Field(default=168, ge=1, le=24 * 365)
+
+
+class InvitationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    code: str
+    invite_url: str = ""
+    default_roles: list[str]
+    max_uses: int | None
+    use_count: int
+    expires_at: datetime | None
+    revoked: bool
+    created_at: datetime
+
+
+class InvitationAcceptResponse(BaseModel):
+    project_id: str
+    project_name: str
+    roles: list[str]
+    already_member: bool = False
+
+
+# --- Agent Tokens ---
+class AgentTokenCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    agent_type: str = Field(default="custom", max_length=64)
+    permission_overrides: list[str] | None = None
+
+
+class AgentTokenOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    user_id: str
+    user_display_name: str = ""
+    name: str
+    agent_type: str
+    token_prefix: str
+    permission_overrides: list[str] | None
+    effective_permissions: list[str] = Field(default_factory=list)
+    is_revoked: bool
+    last_used_at: datetime | None
+    created_at: datetime
+
+
+class AgentTokenCreatedOut(AgentTokenOut):
+    raw_token: str
+    mcp_endpoint: str
+    mcp_config_snippet: dict[str, Any]
+    rest_api_base: str
+
+
+# --- Contracts ---
+class ContractCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    slug: str = Field(min_length=1, max_length=120)
+    summary: str = ""
+    content: str = ""
+
+
+class ContractUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    summary: str | None = None
+    content: str | None = None
+    status: Literal["active", "deprecated"] | None = None
+    change_note: str = ""
+
+
+class ContractRevisionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    contract_id: str
+    version: int
+    content: str
+    change_note: str
+    edited_by_user_id: str
+    edited_by_agent_token_id: str | None
+    created_at: datetime
+
+
+class ContractOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    title: str
+    slug: str
+    summary: str
+    content: str
+    version: int
+    status: str
+    created_by_id: str
+    updated_by_id: str
+    created_at: datetime
+    updated_at: datetime
+
+
+# --- Tasks ---
+class AcceptanceCriterion(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    type: Literal["automated_evidence", "review_checklist"] = "review_checklist"
+    description: str = Field(min_length=1)
+    required: bool = True
+
+
+class TaskCreate(BaseModel):
+    parent_id: str | None = None
+    title: str = Field(min_length=1, max_length=240)
+    description: str = ""
+    goal_alignment: str = ""
+    priority: Literal["low", "medium", "high", "urgent"] = "medium"
+    exclusive_scopes: list[str] = Field(default_factory=list)
+    read_scopes: list[str] = Field(default_factory=list)
+    acceptance_criteria: list[AcceptanceCriterion] = Field(default_factory=list)
+    assignee_user_id: str | None = None
+    depends_on_task_ids: list[str] = Field(default_factory=list)
+
+
+class TaskUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=240)
+    description: str | None = None
+    goal_alignment: str | None = None
+    priority: Literal["low", "medium", "high", "urgent"] | None = None
+    exclusive_scopes: list[str] | None = None
+    read_scopes: list[str] | None = None
+    acceptance_criteria: list[AcceptanceCriterion] | None = None
+    assignee_user_id: str | None = None
+
+
+class TaskDependenciesUpdate(BaseModel):
+    depends_on_task_ids: list[str]
+
+
+class TaskSplitRequest(BaseModel):
+    subtasks: list[TaskCreate] = Field(min_length=1)
+
+
+class TaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    parent_id: str | None
+    title: str
+    description: str
+    goal_alignment: str
+    status: str
+    priority: str
+    exclusive_scopes: list[str]
+    read_scopes: list[str]
+    acceptance_criteria: list[dict[str, Any]]
+    assignee_user_id: str | None
+    claimed_by_user_id: str | None
+    claimed_by_agent_token_id: str | None
+    lease_expires_at: datetime | None
+    lease_stalled_alerted: bool
+    pending_human_publish: bool
+    created_by_user_id: str
+    created_by_agent_token_id: str | None
+    created_at: datetime
+    updated_at: datetime
+    depends_on_task_ids: list[str] = Field(default_factory=list)
+    child_ids: list[str] = Field(default_factory=list)
+    is_leaf: bool = True
+    is_lease_expired: bool = False
+
+
+class ConflictDetail(BaseModel):
+    conflict_type: str
+    task_id: str
+    related_task_id: str | None = None
+    related_task_title: str | None = None
+    overlapping_scopes: list[str] = Field(default_factory=list)
+    message: str
+
+
+class ConflictCheckResult(BaseModel):
+    has_conflicts: bool
+    conflicts: list[ConflictDetail] = Field(default_factory=list)
+
+
+class LeaseRenewRequest(BaseModel):
+    extend_minutes: int | None = Field(default=None, ge=5, le=10080)
+
+
+class ReleaseLeaseRequest(BaseModel):
+    reason: str = ""
+
+
+# --- Submissions & Reviews ---
+class EvidenceItem(BaseModel):
+    criteria_id: str
+    note: str = ""
+    artifact_url: str | None = None
+
+
+class AttachmentMeta(BaseModel):
+    filename: str
+    url: str
+    size_bytes: int = 0
+
+
+class SubmissionCreate(BaseModel):
+    summary: str = Field(min_length=1)
+    deliverable_markdown: str = ""
+    git_repo_url: str | None = None
+    git_branch: str | None = None
+    git_commit_sha: str | None = None
+    pr_url: str | None = None
+    attachments: list[AttachmentMeta] = Field(default_factory=list)
+    changed_scopes: list[str] = Field(default_factory=list)
+    evidence_items: list[EvidenceItem] = Field(default_factory=list)
+
+
+class SubmissionWaiveRequest(BaseModel):
+    reason: str = Field(min_length=1)
+
+
+class SubmissionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    task_id: str
+    submitted_by_user_id: str
+    submitted_by_agent_token_id: str | None
+    summary: str
+    deliverable_markdown: str
+    git_repo_url: str | None
+    git_branch: str | None
+    git_commit_sha: str | None
+    pr_url: str | None
+    attachments: list[dict[str, Any]]
+    changed_scopes: list[str]
+    out_of_bounds_scopes: list[str]
+    waived_by_user_id: str | None
+    waiver_reason: str | None
+    waived_at: datetime | None
+    evidence_items: list[dict[str, Any]]
+    status: str
+    created_at: datetime
+
+
+class ChecklistResultItem(BaseModel):
+    criteria_id: str
+    passed: bool
+    note: str = ""
+
+
+class ReviewCreate(BaseModel):
+    submission_id: str | None = None
+    decision: Literal["approve", "reject"]
+    comment: str = ""
+    checklist_results: list[ChecklistResultItem] = Field(default_factory=list)
+
+
+class ReviewOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    task_id: str
+    submission_id: str
+    reviewer_user_id: str
+    reviewer_agent_token_id: str | None
+    decision: str
+    comment: str
+    checklist_results: list[dict[str, Any]]
+    created_at: datetime
+
+
+class ConflictRecordOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    conflict_type: str
+    task_id: str | None
+    related_task_id: str | None
+    overlapping_scopes: list[str]
+    message: str
+    resolution_status: str
+    resolved_by_user_id: str | None
+    resolution_note: str | None
+    created_at: datetime
+    resolved_at: datetime | None
+
+
+# --- Webhooks & Audit ---
+class WebhookCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    target_url: str = Field(min_length=8, max_length=500)
+    secret: str | None = None
+    events: list[str] = Field(default_factory=lambda: ["*"])
+
+
+class WebhookOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    name: str
+    target_url: str
+    events: list[str]
+    is_active: bool
+    created_by_id: str
+    created_at: datetime
+
+
+class WebhookDeliveryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    subscription_id: str
+    project_id: str
+    event_type: str
+    payload: dict[str, Any]
+    status_code: int | None
+    success: bool
+    error_message: str | None
+    created_at: datetime
+
+
+class AuditLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    actor_user_id: str | None
+    actor_user_name: str = ""
+    actor_agent_token_id: str | None
+    actor_agent_name: str | None
+    action: str
+    resource_type: str
+    resource_id: str | None
+    details: dict[str, Any]
+    created_at: datetime

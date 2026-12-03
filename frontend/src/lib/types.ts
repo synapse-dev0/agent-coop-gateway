@@ -1,0 +1,238 @@
+export interface User {
+  id: string;
+  email: string;
+  display_name: string;
+  created_at: string;
+}
+
+export interface ProjectSettings {
+  require_human_task_publish: boolean;
+  require_human_acceptance: boolean;
+  lease_timeout_minutes: number;
+  lease_auto_release: boolean;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  goal: string;
+  success_criteria: string;
+  constraints: string[];
+  settings: ProjectSettings;
+  created_by_id: string;
+  created_at: string;
+  updated_at: string;
+  my_roles: string[];
+  my_permissions: string[];
+}
+
+export interface ProjectOverview {
+  project: Project;
+  stats: {
+    total_tasks: number;
+    leaf_tasks: number;
+    done_tasks: number;
+    in_progress_tasks: number;
+    in_review_tasks: number;
+    ready_tasks: number;
+    blocked_tasks: number;
+    draft_tasks: number;
+    rejected_tasks: number;
+    open_conflicts: number;
+    completion_percent: number;
+  };
+  member_count: number;
+  active_agent_token_count: number;
+  contract_count: number;
+}
+
+export interface Member {
+  id: string;
+  project_id: string;
+  user_id: string;
+  email: string;
+  display_name: string;
+  roles: string[];
+  custom_permissions: string[];
+  effective_permissions: string[];
+  joined_at: string;
+}
+
+export interface Invitation {
+  id: string;
+  project_id: string;
+  code: string;
+  invite_url: string;
+  default_roles: string[];
+  max_uses: number | null;
+  use_count: number;
+  expires_at: string | null;
+  revoked: boolean;
+  created_at: string;
+}
+
+export interface AgentToken {
+  id: string;
+  project_id: string;
+  user_id: string;
+  user_display_name: string;
+  name: string;
+  agent_type: string;
+  token_prefix: string;
+  permission_overrides: string[] | null;
+  effective_permissions: string[];
+  is_revoked: boolean;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface AgentTokenCreated extends AgentToken {
+  raw_token: string;
+  mcp_endpoint: string;
+  mcp_config_snippet: Record<string, unknown>;
+  rest_api_base: string;
+}
+
+export interface Contract {
+  id: string;
+  project_id: string;
+  title: string;
+  slug: string;
+  summary: string;
+  content: string;
+  version: number;
+  status: string;
+  created_by_id: string;
+  updated_by_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AcceptanceCriterion {
+  id: string;
+  type: "automated_evidence" | "review_checklist";
+  description: string;
+  required: boolean;
+}
+
+export interface TaskItem {
+  id: string;
+  project_id: string;
+  parent_id: string | null;
+  title: string;
+  description: string;
+  goal_alignment: string;
+  status: "draft" | "blocked" | "ready" | "in_progress" | "in_review" | "done" | "rejected";
+  priority: "low" | "medium" | "high" | "urgent";
+  exclusive_scopes: string[];
+  read_scopes: string[];
+  acceptance_criteria: AcceptanceCriterion[];
+  assignee_user_id: string | null;
+  claimed_by_user_id: string | null;
+  claimed_by_agent_token_id: string | null;
+  lease_expires_at: string | null;
+  lease_stalled_alerted: boolean;
+  pending_human_publish: boolean;
+  created_by_user_id: string;
+  created_by_agent_token_id: string | null;
+  created_at: string;
+  updated_at: string;
+  depends_on_task_ids: string[];
+  child_ids: string[];
+  is_leaf: boolean;
+  is_lease_expired: boolean;
+}
+
+export interface ConflictDetail {
+  conflict_type: string;
+  task_id: string;
+  related_task_id?: string | null;
+  related_task_title?: string | null;
+  overlapping_scopes: string[];
+  message: string;
+}
+
+export interface ConflictCheckResult {
+  has_conflicts: boolean;
+  conflicts: ConflictDetail[];
+}
+
+export interface ConflictRecord {
+  id: string;
+  project_id: string;
+  conflict_type: string;
+  task_id: string | null;
+  related_task_id: string | null;
+  overlapping_scopes: string[];
+  message: string;
+  resolution_status: string;
+  resolved_by_user_id: string | null;
+  resolution_note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface Submission {
+  id: string;
+  project_id: string;
+  task_id: string;
+  submitted_by_user_id: string;
+  submitted_by_agent_token_id: string | null;
+  summary: string;
+  deliverable_markdown: string;
+  git_repo_url: string | null;
+  git_branch: string | null;
+  git_commit_sha: string | null;
+  pr_url: string | null;
+  attachments: { filename: string; url: string; size_bytes: number }[];
+  changed_scopes: string[];
+  out_of_bounds_scopes: string[];
+  waived_by_user_id: string | null;
+  waiver_reason: string | null;
+  waived_at: string | null;
+  evidence_items: { criteria_id: string; note: string; artifact_url?: string | null }[];
+  status: string;
+  created_at: string;
+}
+
+export interface WebhookItem {
+  id: string;
+  project_id: string;
+  name: string;
+  target_url: string;
+  events: string[];
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AuditLogItem {
+  id: string;
+  project_id: string;
+  actor_user_id: string | null;
+  actor_user_name: string;
+  actor_agent_token_id: string | null;
+  actor_agent_name: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export const ROLE_LABELS: Record<string, string> = {
+  owner: "创建者 (Owner)",
+  pm: "项目经理 (PM)",
+  contributor: "参与方 (Contributor)",
+  reviewer: "验收方 (Reviewer)",
+};
+
+export const STATUS_META: Record<string, { label: string; color: string }> = {
+  draft: { label: "草稿", color: "bg-slate-100 text-slate-700 border-slate-200" },
+  blocked: { label: "等待前置", color: "bg-amber-50 text-amber-800 border-amber-200" },
+  ready: { label: "可认领", color: "bg-sky-50 text-sky-700 border-sky-200" },
+  in_progress: { label: "进行中", color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  in_review: { label: "待验收", color: "bg-purple-50 text-purple-700 border-purple-200" },
+  done: { label: "已完成", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  rejected: { label: "被打回", color: "bg-rose-50 text-rose-700 border-rose-200" },
+};

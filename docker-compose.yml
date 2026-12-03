@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    pull_policy: missing
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-coop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-coop_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-coop_gateway}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-coop} -d ${POSTGRES_DB:-coop_gateway}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    ports:
+      - "${COOP_BACKEND_PORT:-8100}:8000"
+    environment:
+      COOP_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-coop}:${POSTGRES_PASSWORD:-coop_dev_password}@postgres:5432/${POSTGRES_DB:-coop_gateway}
+      COOP_JWT_SECRET: ${COOP_JWT_SECRET:-dev-only-change-me-in-production-32bytes!!}
+      COOP_PUBLIC_BASE_URL: ${COOP_PUBLIC_BASE_URL:-http://localhost:8100}
+      COOP_FRONTEND_BASE_URL: ${COOP_FRONTEND_BASE_URL:-http://localhost:3100}
+      COOP_CORS_ORIGINS: ${COOP_CORS_ORIGINS:-http://localhost:3100,http://127.0.0.1:3100}
+      COOP_ENABLE_DEMO: ${COOP_ENABLE_DEMO:-true}
+    volumes:
+      - upload_data:/app/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${COOP_PUBLIC_BASE_URL:-http://localhost:8100}
+    ports:
+      - "${COOP_FRONTEND_PORT:-3100}:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pg_data:
+  upload_data:
