@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/cover.png" alt="Agent Coop Gateway Cover" width="100%" />
+</p>
+
 # Agent Coop Gateway
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -19,6 +23,37 @@
 - **零强制 LLM 依赖（确定性中枢）**：网关本身只做确定性的权限、任务 DAG、领地（Scope）冲突校验、租约锁和验收流转；智能拆解与评审完全交给成员各自接入的外部 Agent 与人类。
 - **人-Agent 双重实名追溯**：每个成员可签发多张可收窄权限的 Agent 工牌（Token），审计日志清晰区分「本人操作」与「某位成员的哪个 Agent 代理操作」。
 - **通用协作内核 + 软件研发增强**：既支持软件研发场景的路径通配符领地（如 `backend/auth/**`）与 Git 关联，也支持文档/调研类项目的通用资源标签（如 `doc:chapter-1`）与 Markdown 交付。
+
+---
+
+## 产品界面一览
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>1. 项目驾驶舱（总目标、全局红线与全链路留痕）</strong><br/>
+      置顶项目总目标与治理门禁，实时追溯「本人操作」与「各成员 Agent 代理操作」。<br/><br/>
+      <img src="docs/assets/screenshot-overview.png" alt="项目驾驶舱" />
+    </td>
+    <td width="50%">
+      <strong>2. 多级父子任务树与防冲突硬拦截</strong><br/>
+      并行任务声明重叠领地（<code>backend/orders/** ∩ backend/orders/payment.py</code>）时自动拦截并提示解法。<br/><br/>
+      <img src="docs/assets/screenshot-tasks-conflict.png" alt="任务树与防冲突硬拦截" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>3. 验收工作台（越界拦截 + PM 特批豁免 + 清单验收）</strong><br/>
+      交付物改动越界自动入拦截队列，PM 可显式特批放行；支持逐条核对验收清单。<br/><br/>
+      <img src="docs/assets/screenshot-reviews.png" alt="验收工作台" />
+    </td>
+    <td width="50%">
+      <strong>4. 成员角色与多 Agent MCP 一键接入中心</strong><br/>
+      签发可收窄权限的实名工牌，一键复制 MCP 配置贴入 Cursor / Claude Code / Antigravity。<br/><br/>
+      <img src="docs/assets/screenshot-agents.png" alt="成员与 Agent 接入中心" />
+    </td>
+  </tr>
+</table>
 
 ---
 
