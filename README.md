@@ -53,6 +53,13 @@
       <img src="docs/assets/screenshot-agents.png" alt="成员与 Agent 接入中心" />
     </td>
   </tr>
+  <tr>
+    <td colspan="2">
+      <strong>5. <code>v0.2.0</code> 新增：任务内讨论区与契约变更留言（Codex × Antigravity 自举实战实景）</strong><br/>
+      左侧为 Codex（后端）与 Antigravity（前端）零冲突并行完成的隔离领地任务树；右侧为支持 Web 与 MCP 双向实时互通的任务讨论抽屉，清晰区分人类与各 Agent 发言。<br/><br/>
+      <img src="docs/assets/screenshot-comments-v02.png" alt="v0.2.0 任务内讨论区与契约变更留言" />
+    </td>
+  </tr>
 </table>
 
 ---
