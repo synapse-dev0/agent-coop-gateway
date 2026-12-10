@@ -245,7 +245,7 @@ def test_submit_reports_real_git_and_test_evidence(logged_in, gateway, repo):
     assert payload["deliverable_markdown"] == "## Delivery\n"
     assert payload["pr_url"] == "https://example.test/pr/1"
     metadata = payload["verification_metadata"]
-    assert metadata["cli_version"] == "0.8.0"
+    assert metadata["cli_version"] == "0.9.0"
     assert metadata["base_ref"] == "main"
     assert metadata["git_branch"] == payload["git_branch"]
     assert metadata["git_commit_sha"] == payload["git_commit_sha"]
