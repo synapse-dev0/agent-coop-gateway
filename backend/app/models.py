@@ -40,6 +40,37 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
+class UserOAuthAccount(Base):
+    __tablename__ = "user_oauth_accounts"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_user_id", name="uq_oauth_provider_identity"),
+        UniqueConstraint("user_id", "provider", name="uq_oauth_user_provider"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider_user_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    provider_username: Mapped[str] = mapped_column(String(128), default="", server_default="", nullable=False)
+    provider_email: Mapped[str] = mapped_column(String(255), default="", server_default="", nullable=False)
+    avatar_url: Mapped[str] = mapped_column(String(512), default="", server_default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+@event.listens_for(UserOAuthAccount.__table__, "after_create")
+def install_sqlite_oauth_cleanup(target, connection, **kw):
+    if connection.dialect.name == "sqlite":
+        connection.exec_driver_sql("""CREATE TRIGGER IF NOT EXISTS oauth_accounts_delete_user AFTER DELETE ON users
+            BEGIN DELETE FROM user_oauth_accounts WHERE user_id = OLD.id; END""")
+
+
+@event.listens_for(UserOAuthAccount.__table__, "before_drop")
+def remove_sqlite_oauth_cleanup(target, connection, **kw):
+    if connection.dialect.name == "sqlite":
+        connection.exec_driver_sql("DROP TRIGGER IF EXISTS oauth_accounts_delete_user")
+
+
 class Project(Base):
     __tablename__ = "projects"
 

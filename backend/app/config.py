@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     upload_dir: str = "./data/uploads"
     webhook_timeout_seconds: float = 5.0
     enable_demo: bool = True
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: str = ""
+    github_oauth_base_url: str = "https://github.com"
+    github_oauth_api_base_url: str = "https://api.github.com"
+    gitlab_oauth_client_id: str = ""
+    gitlab_oauth_client_secret: str = ""
+    gitlab_oauth_base_url: str = "https://gitlab.com"
+    oauth_state_ttl_seconds: int = 600
 
     @property
     def cors_origin_list(self) -> list[str]:

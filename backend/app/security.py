@@ -13,7 +13,16 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+    if not password_hash or not password_hash.startswith(("$2a$", "$2b$", "$2y$")):
+        return False
+    try:
+        return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
+
+
+def has_password(password_hash: str) -> bool:
+    return bool(password_hash) and not password_hash.startswith("!")
 
 
 def create_access_token(user_id: str, email: str) -> str:
