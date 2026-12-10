@@ -63,17 +63,20 @@ def _initialize_schema(connection: Connection) -> None:
         token_columns = {column["name"] for column in inspector.get_columns("agent_tokens")}
         submission_columns = {column["name"] for column in inspector.get_columns("task_submissions")}
         has_verification = "verification_source" in submission_columns
+        verification_revision = (
+            "head" if inspector.has_table("project_git_integrations") else "0003_submission_cli_verification"
+        )
         if "scope_type" in token_columns:
             from app.models import install_sqlite_default_project_cleanup
 
             install_sqlite_default_project_cleanup(connection)
-            command.stamp(config, "head" if has_verification else "0002_user_scoped_agent_tokens")
+            command.stamp(config, verification_revision if has_verification else "0002_user_scoped_agent_tokens")
         else:
             command.stamp(config, "0001_v03_baseline")
             if has_verification:
                 # create_all can add current tables alongside a legacy agent_tokens table.
                 command.upgrade(config, "0002_user_scoped_agent_tokens")
-                command.stamp(config, "0003_submission_cli_verification")
+                command.stamp(config, verification_revision)
     command.upgrade(config, "head")
 
 

@@ -280,3 +280,25 @@ def test_failed_test_command_controls_submission(logged_in, gateway, allow_faile
 
 def python_command(source):
     return shlex.join([sys.executable, "-c", source])
+
+
+@pytest.mark.parametrize(("exit_code", "ci_status"), [(None, "pending"), (0, "passed"), (7, "failed")])
+def test_submit_ci_metadata_tracks_check_result(logged_in, gateway, exit_code, ci_status):
+    extra = ()
+    if exit_code is not None:
+        extra = ("--test-cmd", python_command(f"raise SystemExit({exit_code})"), "--allow-failed-tests")
+    result = logged_in(
+        "submit", TASK["id"], "--summary", "GitHub Actions", "--source", "ci_verified",
+        "--pr-number", "42", "--ci-run-url", "https://github.com/acme/coop/actions/runs/1",
+        "--workflow-name", "Coop gate", *extra,
+    )
+    assert result.returncode == 0, result.stderr
+    [payload] = [body for method, path, body in gateway[1] if method == "POST" and path == f"{TASK_URL}/submissions"]
+    assert payload["verification_source"] == "ci_verified"
+    metadata = payload["verification_metadata"]
+    assert metadata["ci_provider"] == "github_actions"
+    assert metadata["ci_status"] == ci_status
+    assert metadata["test_exit_code"] == exit_code
+    assert metadata["pr_number"] == 42
+    assert metadata["ci_run_url"] == "https://github.com/acme/coop/actions/runs/1"
+    assert metadata["workflow_name"] == "Coop gate"
