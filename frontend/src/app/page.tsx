@@ -9,6 +9,7 @@ import {
   FolderPlus,
   Globe,
   KeyRound,
+  Link2,
   LogOut,
   ShieldAlert,
   Sparkles,
@@ -18,6 +19,7 @@ import {
 
 import GlobalAgentTokensModal from "@/components/GlobalAgentTokensModal";
 import NotificationBell from "@/components/NotificationBell";
+import OAuthAccountsModal from "@/components/OAuthAccountsModal";
 import { apiFetch, clearAuthSession, getStoredToken, getStoredUser } from "@/lib/api";
 import { LanguageToggle, useI18n } from "@/lib/i18n";
 import type { Project, User } from "@/lib/types";
@@ -45,6 +47,7 @@ export default function HomePage() {
   const [seedingTemplate, setSeedingTemplate] = useState<string | null>(null);
   const [demoEnabled, setDemoEnabled] = useState(true);
   const [showGlobalTokens, setShowGlobalTokens] = useState(false);
+  const [showOAuthModal, setShowOAuthModal] = useState(false);
 
   const demoCards = [
     {
@@ -178,6 +181,15 @@ export default function HomePage() {
             >
               <Globe className="w-4 h-4" />
               {t("home.globalAgentsBtn")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowOAuthModal(true)}
+              aria-label={t("oauth.lobbyBtnAria")}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 transition"
+            >
+              <Link2 className="w-4 h-4 text-indigo-600" />
+              {t("oauth.lobbyBtn")}
             </button>
             {user && (
               <div className="text-right hidden sm:block">
@@ -474,6 +486,16 @@ export default function HomePage() {
         open={showGlobalTokens}
         onClose={() => setShowGlobalTokens(false)}
         projects={projects}
+      />
+
+      <OAuthAccountsModal
+        open={showOAuthModal}
+        onClose={() => setShowOAuthModal(false)}
+        onAccountsChanged={() => {
+          apiFetch<User>("/api/v1/auth/me")
+            .then((me) => setUser(me))
+            .catch(() => {});
+        }}
       />
     </div>
   );

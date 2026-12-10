@@ -2,6 +2,7 @@ export interface User {
   id: string;
   email: string;
   display_name: string;
+  has_password?: boolean;
   created_at: string;
 }
 
@@ -515,4 +516,37 @@ export interface SemanticAuditRun {
   triggered_by_agent_name: string | null;
   latency_ms: number;
   created_at: string;
+}
+
+export type OAuthProviderName = "github" | "gitlab";
+
+export interface OAuthProviderInfo {
+  provider: OAuthProviderName;
+  label: string;
+  configured: boolean;
+}
+
+export interface OAuthProvidersResponse {
+  providers: OAuthProviderInfo[];
+}
+
+export interface OAuthAccount {
+  id: string;
+  provider: OAuthProviderName;
+  provider_user_id: string;
+  provider_username: string;
+  provider_email: string;
+  avatar_url: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OAuthAccountsResponse {
+  has_password: boolean;
+  providers: OAuthProviderInfo[];
+  accounts: OAuthAccount[];
+}
+
+export interface OAuthLinkUrlResponse {
+  authorize_url: string;
 }
