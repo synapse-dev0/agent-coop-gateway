@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import GlobalAgentTokensModal from "@/components/GlobalAgentTokensModal";
+import NotificationBell from "@/components/NotificationBell";
 import { apiFetch, clearAuthSession, getStoredToken, getStoredUser } from "@/lib/api";
 import { LanguageToggle, useI18n } from "@/lib/i18n";
 import type { Project, User } from "@/lib/types";
@@ -168,6 +169,7 @@ export default function HomePage() {
             </div>
           </div>
           <div className="flex items-center gap-3 shrink-0">
+            <NotificationBell />
             <LanguageToggle />
             <button
               type="button"

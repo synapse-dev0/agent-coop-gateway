@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import ContractsConflictsTab from "@/components/ContractsConflictsTab";
+import NotificationBell from "@/components/NotificationBell";
 import OverviewTab from "@/components/OverviewTab";
 import ReviewsTab from "@/components/ReviewsTab";
 import TasksTab from "@/components/TasksTab";
@@ -35,6 +36,14 @@ import type {
 } from "@/lib/types";
 
 type TabId = "overview" | "tasks" | "contracts" | "reviews" | "team";
+
+const VALID_TABS: ReadonlySet<TabId> = new Set<TabId>([
+  "overview",
+  "tasks",
+  "contracts",
+  "reviews",
+  "team",
+]);
 
 export default function ProjectWorkspacePage() {
   const params = useParams<{ id: string }>();
@@ -92,6 +101,19 @@ export default function ProjectWorkspacePage() {
       setLoading(false);
     }
   }, [projectId, router]);
+
+  const handleSelectTab = useCallback((tab: string) => {
+    if (VALID_TABS.has(tab as TabId)) {
+      setActiveTab(tab as TabId);
+    }
+  }, []);
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    if (tabParam && VALID_TABS.has(tabParam as TabId)) {
+      setActiveTab(tabParam as TabId);
+    }
+  }, [projectId]);
 
   useEffect(() => {
     const token = getStoredToken();
@@ -217,6 +239,11 @@ export default function ProjectWorkspacePage() {
                 <Radio className="w-3 h-3" />
                 {sseConnected ? t("workspace.sseLive") : t("workspace.sseOffline")}
               </span>
+              <NotificationBell
+                currentProjectId={projectId}
+                onSelectTab={handleSelectTab}
+                onRefreshProject={loadAll}
+              />
               <LanguageToggle />
             </div>
           </div>
