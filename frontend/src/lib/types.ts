@@ -550,3 +550,59 @@ export interface OAuthAccountsResponse {
 export interface OAuthLinkUrlResponse {
   authorize_url: string;
 }
+
+export type SystemSecurityWarningCode =
+  | "default_jwt_secret"
+  | "demo_enabled"
+  | "redis_disconnected"
+  | "rate_limit_disabled"
+  | (string & {});
+
+export interface SystemDatabaseStatus {
+  dialect: string;
+  connected: boolean;
+  alembic_revision: string | null;
+}
+
+export interface SystemPubSubStatus {
+  mode: "memory" | "redis" | string;
+  connected: boolean;
+  instance_id: string;
+}
+
+export interface SystemRateLimitStatus {
+  enabled: boolean;
+  backend: "memory" | "redis" | string;
+  default_rpm: number;
+  auth_rpm: number;
+  webhook_rpm: number;
+}
+
+export interface SystemOAuthStatus {
+  github_configured: boolean;
+  gitlab_configured: boolean;
+}
+
+export interface SystemSecurityStatus {
+  demo_enabled: boolean;
+  using_default_jwt_secret: boolean;
+  trust_proxy_headers: boolean;
+  warnings: SystemSecurityWarningCode[];
+}
+
+export interface SystemStatusResponse {
+  version: string;
+  service: string;
+  database: SystemDatabaseStatus;
+  pubsub: SystemPubSubStatus;
+  rate_limit: SystemRateLimitStatus;
+  oauth: SystemOAuthStatus;
+  security: SystemSecurityStatus;
+}
+
+export type RateLimitBucket = "auth" | "webhook" | "api" | string;
+
+export interface RateLimitedEventDetail {
+  retryAfterSeconds?: number;
+  bucket?: RateLimitBucket;
+}
