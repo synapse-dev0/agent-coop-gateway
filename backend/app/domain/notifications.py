@@ -9,6 +9,7 @@ from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
+from app.domain.pubsub import NOTIFICATION_CHANNEL
 from app.models import Project, ProjectMember, Task, TaskSubmission, UserNotification
 from app.rbac import ActorContext
 from app.schemas import NotificationOut
@@ -18,6 +19,7 @@ class UserNotificationBroker:
     """Bounded per-user queues; a slow browser cannot block other subscribers."""
 
     def __init__(self) -> None:
+        self.bridge = None
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = defaultdict(set)
 
     def subscribe(self, user_id: str) -> asyncio.Queue[dict[str, Any]]:
@@ -33,6 +35,11 @@ class UserNotificationBroker:
                 self._subscribers.pop(user_id, None)
 
     def publish_nowait(self, user_id: str, event: dict[str, Any]) -> None:
+        self.publish_local(user_id, event)
+        if self.bridge is not None:
+            self.bridge.publish_nowait(NOTIFICATION_CHANNEL, user_id, event)
+
+    def publish_local(self, user_id: str, event: dict[str, Any]) -> None:
         for queue in list(self._subscribers.get(user_id, ())):
             if queue.full():
                 queue.get_nowait()

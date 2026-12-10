@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.domain.pubsub import PROJECT_CHANNEL
 from app.models import AuditLog, Task, WebhookDelivery, WebhookSubscription
 from app.rbac import ActorContext
 
@@ -19,6 +20,7 @@ class ProjectEventBroker:
     """In-process pub/sub broker powering per-project SSE streams."""
 
     def __init__(self) -> None:
+        self.bridge = None
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = defaultdict(set)
 
     def subscribe(self, project_id: str) -> asyncio.Queue[dict[str, Any]]:
@@ -34,6 +36,11 @@ class ProjectEventBroker:
                 self._subscribers.pop(project_id, None)
 
     def publish_nowait(self, project_id: str, event: dict[str, Any]) -> None:
+        self.publish_local(project_id, event)
+        if self.bridge is not None:
+            self.bridge.publish_nowait(PROJECT_CHANNEL, project_id, event)
+
+    def publish_local(self, project_id: str, event: dict[str, Any]) -> None:
         queues = self._subscribers.get(project_id)
         if not queues:
             return

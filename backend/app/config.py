@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     default_lease_minutes: int = 120
     upload_dir: str = "./data/uploads"
     webhook_timeout_seconds: float = 5.0
+    redis_url: str = ""
+    rate_limit_enabled: bool = True
+    rate_limit_default_rpm: int = 300
+    rate_limit_auth_rpm: int = 30
+    rate_limit_webhook_rpm: int = 120
+    rate_limit_trust_proxy_headers: bool = False
     enable_demo: bool = True
     github_oauth_client_id: str = ""
     github_oauth_client_secret: str = ""
