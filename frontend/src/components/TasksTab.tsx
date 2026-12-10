@@ -5,8 +5,10 @@ import {
   AlertTriangle,
   GitBranch,
   Link2,
+  ListTree,
   Lock,
   MessageSquare,
+  Network,
   Play,
   Plus,
   Send,
@@ -17,6 +19,7 @@ import {
 } from "lucide-react";
 
 import TaskCommentsDrawer from "@/components/TaskCommentsDrawer";
+import TaskDagCanvas from "@/components/TaskDagCanvas";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
   STATUS_META,
@@ -49,6 +52,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
 
   const [conflictBanner, setConflictBanner] = useState<ConflictDetail[]>([]);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+  const [viewMode, setViewMode] = useState<"tree" | "dag">("tree");
 
   // Create / Subtask Modal state
   const [createModalParent, setCreateModalParent] = useState<TaskItem | null | "root">(null);
@@ -89,6 +93,21 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
     setCriteriaText("核心验收条件已满足");
     setSelectedDepIds([]);
     setFeedback(null);
+  }
+
+  function openDepEditModal(task: TaskItem) {
+    setDepEditTask(task);
+    setDepEditIds(task.depends_on_task_ids);
+  }
+
+  function openSubmitModal(task: TaskItem) {
+    setSubmitTask(task);
+    setSubSummary("");
+    setSubMarkdown("");
+    setSubBranch("");
+    setSubPrUrl("");
+    setSubChangedScopes(task.exclusive_scopes.join(", "));
+    setSubAttachments([]);
   }
 
   async function handleRunGlobalConflictCheck() {
@@ -374,10 +393,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               )}
               {canManage && task.status !== "done" && (
                 <button
-                  onClick={() => {
-                    setDepEditTask(task);
-                    setDepEditIds(task.depends_on_task_ids);
-                  }}
+                  onClick={() => openDepEditModal(task)}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   <GitBranch className="w-3.5 h-3.5" />
@@ -404,15 +420,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               )}
               {canSubmit && task.is_leaf && task.status === "in_progress" && (
                 <button
-                  onClick={() => {
-                    setSubmitTask(task);
-                    setSubSummary("");
-                    setSubMarkdown("");
-                    setSubBranch("");
-                    setSubPrUrl("");
-                    setSubChangedScopes(task.exclusive_scopes.join(", "));
-                    setSubAttachments([]);
-                  }}
+                  onClick={() => openSubmitModal(task)}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700"
                 >
                   <Send className="w-3.5 h-3.5" />
@@ -445,7 +453,33 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
             每个任务明确服务总目标、划定独占领地（Scope）和验收清单；并行领地重叠会被自动拦截。
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("tree")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition ${
+                viewMode === "tree"
+                  ? "bg-indigo-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+              }`}
+            >
+              <ListTree className="w-3.5 h-3.5" />
+              树形列表
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("dag")}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition ${
+                viewMode === "dag"
+                  ? "bg-indigo-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+              }`}
+            >
+              <Network className="w-3.5 h-3.5" />
+              DAG 依赖画布
+            </button>
+          </div>
           <button
             onClick={handleRunGlobalConflictCheck}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
@@ -491,7 +525,21 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
         </div>
       )}
 
-      {roots.length === 0 ? (
+      {viewMode === "dag" ? (
+        <TaskDagCanvas
+          project={project}
+          tasks={tasks}
+          members={members}
+          refreshTick={refreshTick}
+          onPublish={handlePublish}
+          onClaim={handleClaim}
+          onReleaseLease={handleReleaseLease}
+          onOpenDependencies={openDepEditModal}
+          onOpenDiscussion={(t) => setDiscussionTaskId(t.id)}
+          onOpenSubmit={openSubmitModal}
+          onOpenCreateSubtask={(t) => openCreateModal(t)}
+        />
+      ) : roots.length === 0 ? (
         <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center text-sm text-slate-500">
           还没有拆解任何任务。你可以在这里手动新建，或者直接把 PM 的 Agent 接入进来，让 Agent 帮你把项目总目标拆成任务树！
         </div>
