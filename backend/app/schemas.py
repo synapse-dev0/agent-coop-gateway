@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 # --- Auth ---
@@ -302,6 +302,42 @@ class LeaseRenewRequest(BaseModel):
 
 class ReleaseLeaseRequest(BaseModel):
     reason: str = ""
+
+
+# --- Task Comments ---
+TaskCommentType = Literal["discussion", "blocker", "contract_change_request"]
+
+
+class TaskCommentCreate(BaseModel):
+    content: str = Field(min_length=1)
+    comment_type: TaskCommentType
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, content: str) -> str:
+        if not content.strip():
+            raise ValueError("留言正文不能为空")
+        if "\0" in content:
+            raise ValueError("留言正文不能包含空字符")
+        return content
+
+
+class TaskCommentUpdate(BaseModel):
+    resolved: bool = Field(strict=True)
+
+
+class TaskCommentOut(BaseModel):
+    id: str
+    project_id: str
+    task_id: str
+    author_user_id: str
+    author_user_name: str
+    author_agent_token_id: str | None
+    author_agent_name: str | None
+    comment_type: TaskCommentType
+    content: str
+    resolved: bool
+    created_at: datetime
 
 
 # --- Submissions & Reviews ---

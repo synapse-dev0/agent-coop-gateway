@@ -1,7 +1,8 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, event, inspect
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -170,6 +171,63 @@ class TaskDependency(Base):
     project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
     depends_on_task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+
+
+class TaskComment(Base):
+    __tablename__ = "task_comments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    task_id: Mapped[str] = mapped_column(String(36), ForeignKey("tasks.id", ondelete="CASCADE"), index=True)
+    author_user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+    author_agent_token_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("agent_tokens.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    comment_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+# SQLite disables foreign keys by default. Apply the fallback to task comments
+# so deleting parent records does not change behavior for existing tables.
+_SQLITE_COMMENT_TRIGGERS = {
+    "task_comments_check_references": """
+        BEFORE INSERT ON task_comments
+        WHEN NOT EXISTS (SELECT 1 FROM projects WHERE id = NEW.project_id)
+          OR NOT EXISTS (SELECT 1 FROM tasks WHERE id = NEW.task_id AND project_id = NEW.project_id)
+          OR NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.author_user_id)
+          OR (NEW.author_agent_token_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM agent_tokens WHERE id = NEW.author_agent_token_id))
+        BEGIN SELECT RAISE(ABORT, 'Invalid task comment reference'); END
+    """,
+    "task_comments_delete_project": """
+        AFTER DELETE ON projects
+        BEGIN DELETE FROM task_comments WHERE project_id = OLD.id; END
+    """,
+    "task_comments_delete_task": """
+        AFTER DELETE ON tasks
+        BEGIN DELETE FROM task_comments WHERE task_id = OLD.id; END
+    """,
+    "task_comments_clear_deleted_agent": """
+        AFTER DELETE ON agent_tokens
+        BEGIN UPDATE task_comments SET author_agent_token_id = NULL WHERE author_agent_token_id = OLD.id; END
+    """,
+}
+
+
+@event.listens_for(Base.metadata, "after_create")
+def _install_sqlite_comment_triggers(_metadata, connection: Connection, **_kwargs) -> None:
+    if connection.dialect.name == "sqlite" and inspect(connection).has_table(TaskComment.__tablename__):
+        for name, body in _SQLITE_COMMENT_TRIGGERS.items():
+            connection.exec_driver_sql(f"CREATE TRIGGER IF NOT EXISTS {name} {body}")
+
+
+@event.listens_for(TaskComment.__table__, "before_drop")
+def _drop_sqlite_comment_triggers(_table, connection: Connection, **_kwargs) -> None:
+    if connection.dialect.name == "sqlite":
+        for name in _SQLITE_COMMENT_TRIGGERS:
+            connection.exec_driver_sql(f"DROP TRIGGER IF EXISTS {name}")
 
 
 class TaskSubmission(Base):
