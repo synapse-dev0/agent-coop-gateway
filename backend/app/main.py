@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mcp.server.transport_security import TransportSecuritySettings
 
+from app.api.auditor import router as auditor_router
 from app.api.auth import router as auth_router
 from app.api.comments import router as comments_router
 from app.api.demos import router as demos_router
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    application.include_router(auditor_router)
     application.include_router(auth_router)
     application.include_router(demos_router)
     application.include_router(projects_router)

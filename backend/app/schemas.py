@@ -2,7 +2,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator, model_validator
 
 
 # --- Auth ---
@@ -712,3 +712,96 @@ class ProjectReportOut(BaseModel):
     summary_stats: ProjectReportStats
     contributors: list[ProjectReportContributor]
     markdown: str
+
+
+# --- Optional semantic auditor ---
+AuditorProvider = Literal["heuristic", "openai_compatible"]
+AuditTargetType = Literal["task_alignment", "submission_review"]
+
+
+class AuditorConfigUpsert(BaseModel):
+    enabled: bool = False
+    provider: AuditorProvider = "heuristic"
+    base_url: str = Field(default="https://api.openai.com/v1", max_length=512)
+    model: str = Field(default="gpt-4o-mini", min_length=1, max_length=128)
+    api_key: SecretStr | None = Field(default=None, repr=False)
+    clear_api_key: bool = False
+    timeout_seconds: int = Field(default=20, ge=3, le=120)
+    auto_audit_task_publish: bool = False
+    auto_audit_submissions: bool = True
+
+    @field_validator("base_url")
+    @classmethod
+    def validate_base_url(cls, value: str) -> str:
+        from urllib.parse import urlsplit
+
+        value = value.strip().rstrip("/")
+        url = urlsplit(value)
+        if (
+            url.scheme not in {"http", "https"} or not url.hostname
+            or url.username is not None or url.password is not None or url.query or url.fragment
+            or any(char.isspace() or ord(char) < 32 for char in value)
+        ):
+            raise ValueError("base_url must be an HTTP(S) URL without credentials, query or fragment")
+        return value
+
+
+class AuditorConfigOut(BaseModel):
+    project_id: str
+    enabled: bool = False
+    provider: AuditorProvider = "heuristic"
+    base_url: str = "https://api.openai.com/v1"
+    model: str = "gpt-4o-mini"
+    has_api_key: bool = False
+    api_key_hint: str | None = None
+    timeout_seconds: int = 20
+    auto_audit_task_publish: bool = False
+    auto_audit_submissions: bool = True
+    updated_at: datetime | None = None
+
+
+class AuditorLanguageRequest(BaseModel):
+    lang: Literal["zh", "en"] = "zh"
+
+
+class AuditorTestResultOut(BaseModel):
+    ok: bool
+    provider: AuditorProvider
+    model: str
+    latency_ms: int
+    message: str
+
+
+class AuditorCriterionCheck(BaseModel):
+    criterion: str
+    status: Literal["met", "unclear", "missing"]
+    note: str
+
+
+class AuditorAssessment(BaseModel):
+    model_config = ConfigDict(extra="ignore", strict=True)
+    status: Literal["passed", "warning", "error"]
+    score: int | None = Field(ge=0, le=100)
+    summary: str
+    warnings: list[str]
+    suggestions: list[str]
+    criteria_checks: list[AuditorCriterionCheck]
+
+
+class SemanticAuditRunOut(AuditorAssessment):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    project_id: str
+    target_type: AuditTargetType
+    target_id: str
+    provider: AuditorProvider
+    model: str
+    triggered_by_user_id: str | None
+    triggered_by_agent_name: str | None
+    latency_ms: int
+    created_at: datetime
+
+    @field_validator("created_at")
+    @classmethod
+    def set_utc_timezone(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value

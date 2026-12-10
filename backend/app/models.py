@@ -462,3 +462,84 @@ def _drop_sqlite_notification_triggers(_table, connection: Connection, **_kwargs
     if connection.dialect.name == "sqlite":
         for name in _SQLITE_NOTIFICATION_TRIGGERS:
             connection.exec_driver_sql(f"DROP TRIGGER IF EXISTS {name}")
+
+
+class ProjectAuditorConfig(Base):
+    __tablename__ = "project_auditor_configs"
+
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    provider: Mapped[str] = mapped_column(String(32), default="heuristic", server_default="heuristic", nullable=False)
+    base_url: Mapped[str] = mapped_column(
+        String(512), default="https://api.openai.com/v1", server_default="https://api.openai.com/v1", nullable=False
+    )
+    model: Mapped[str] = mapped_column(String(128), default="gpt-4o-mini", server_default="gpt-4o-mini", nullable=False)
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    api_key_hint: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=20, server_default="20", nullable=False)
+    auto_audit_task_publish: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    auto_audit_submissions: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    updated_by_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class SemanticAuditRun(Base):
+    __tablename__ = "semantic_audit_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    target_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    model: Mapped[str] = mapped_column(String(128), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    summary: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    warnings: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    suggestions: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    criteria_checks: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
+    triggered_by_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    triggered_by_agent_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
+_SQLITE_AUDITOR_TRIGGERS = {
+    "project_auditor_configs": {
+        "auditor_configs_delete_project": """AFTER DELETE ON projects
+            BEGIN DELETE FROM project_auditor_configs WHERE project_id = OLD.id; END""",
+        "auditor_configs_clear_user": """AFTER DELETE ON users
+            BEGIN UPDATE project_auditor_configs SET updated_by_user_id = NULL WHERE updated_by_user_id = OLD.id; END""",
+    },
+    "semantic_audit_runs": {
+        "semantic_audit_runs_delete_project": """AFTER DELETE ON projects
+            BEGIN DELETE FROM semantic_audit_runs WHERE project_id = OLD.id; END""",
+        "semantic_audit_runs_clear_user": """AFTER DELETE ON users
+            BEGIN UPDATE semantic_audit_runs SET triggered_by_user_id = NULL WHERE triggered_by_user_id = OLD.id; END""",
+    },
+}
+
+
+@event.listens_for(Base.metadata, "after_create")
+def _install_sqlite_auditor_triggers(_metadata, connection: Connection, **_kwargs) -> None:
+    if connection.dialect.name == "sqlite":
+        for table, triggers in _SQLITE_AUDITOR_TRIGGERS.items():
+            if inspect(connection).has_table(table):
+                for name, body in triggers.items():
+                    connection.exec_driver_sql(f"CREATE TRIGGER IF NOT EXISTS {name} {body}")
+
+
+@event.listens_for(ProjectAuditorConfig.__table__, "before_drop")
+@event.listens_for(SemanticAuditRun.__table__, "before_drop")
+def _drop_sqlite_auditor_triggers(table, connection: Connection, **_kwargs) -> None:
+    if connection.dialect.name == "sqlite":
+        for name in _SQLITE_AUDITOR_TRIGGERS[table.name]:
+            connection.exec_driver_sql(f"DROP TRIGGER IF EXISTS {name}")
