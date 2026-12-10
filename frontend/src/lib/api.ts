@@ -35,14 +35,49 @@ export function getStoredUser<T>(): T | null {
   }
 }
 
+export const RATE_LIMITED_EVENT = "acg:rate-limited";
+
 export class ApiError extends Error {
   status: number;
   detail: unknown;
-  constructor(status: number, message: string, detail?: unknown) {
+  retryAfterSeconds?: number;
+  bucket?: string;
+  constructor(
+    status: number,
+    message: string,
+    detail?: unknown,
+    extra?: { retryAfterSeconds?: number; bucket?: string }
+  ) {
     super(message);
     this.status = status;
     this.detail = detail;
+    this.retryAfterSeconds = extra?.retryAfterSeconds;
+    this.bucket = extra?.bucket;
   }
+}
+
+function parseRetryAfterSeconds(headerValue: string | null, bodyValue: unknown): number | undefined {
+  if (typeof bodyValue === "number" && Number.isFinite(bodyValue) && bodyValue >= 0) {
+    return Math.ceil(bodyValue);
+  }
+  if (typeof bodyValue === "string" && bodyValue.trim()) {
+    const parsedNum = Number(bodyValue.trim());
+    if (Number.isFinite(parsedNum) && parsedNum >= 0) {
+      return Math.ceil(parsedNum);
+    }
+  }
+  if (headerValue && headerValue.trim()) {
+    const trimmed = headerValue.trim();
+    const numeric = Number(trimmed);
+    if (Number.isFinite(numeric) && numeric >= 0) {
+      return Math.ceil(numeric);
+    }
+    const targetMs = Date.parse(trimmed);
+    if (!Number.isNaN(targetMs)) {
+      return Math.max(0, Math.ceil((targetMs - Date.now()) / 1000));
+    }
+  }
+  return undefined;
 }
 
 export async function apiFetch<T>(
@@ -81,7 +116,9 @@ export async function apiFetch<T>(
   }
 
   if (!resp.ok) {
-    const detail = (parsed as { detail?: unknown })?.detail ?? parsed;
+    const bodyObj =
+      parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+    const detail = bodyObj && "detail" in bodyObj ? bodyObj.detail : parsed;
     const isEn = typeof window !== "undefined" && localStorage.getItem("acg_locale") === "en";
     let msg = isEn ? `Request failed (${resp.status})` : `请求失败 (${resp.status})`;
     if (typeof detail === "string") {
@@ -89,6 +126,26 @@ export async function apiFetch<T>(
     } else if (detail && typeof detail === "object" && "message" in detail) {
       msg = String((detail as { message: string }).message);
     }
+
+    if (resp.status === 429) {
+      const retryAfterSeconds = parseRetryAfterSeconds(
+        resp.headers.get("Retry-After"),
+        bodyObj?.retry_after_seconds
+      );
+      const bucket =
+        typeof bodyObj?.bucket === "string" && bodyObj.bucket.trim()
+          ? bodyObj.bucket.trim()
+          : undefined;
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent(RATE_LIMITED_EVENT, {
+            detail: { retryAfterSeconds, bucket },
+          })
+        );
+      }
+      throw new ApiError(resp.status, msg, detail, { retryAfterSeconds, bucket });
+    }
+
     throw new ApiError(resp.status, msg, detail);
   }
 

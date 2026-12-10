@@ -4,8 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  Activity,
+  AlertTriangle,
   Bot,
   CheckCircle2,
+  Clock,
   FolderPlus,
   Globe,
   KeyRound,
@@ -15,14 +18,27 @@ import {
   Sparkles,
   Target,
   Users,
+  X,
 } from "lucide-react";
 
 import GlobalAgentTokensModal from "@/components/GlobalAgentTokensModal";
 import NotificationBell from "@/components/NotificationBell";
 import OAuthAccountsModal from "@/components/OAuthAccountsModal";
-import { apiFetch, clearAuthSession, getStoredToken, getStoredUser } from "@/lib/api";
+import SystemStatusModal from "@/components/SystemStatusModal";
+import {
+  RATE_LIMITED_EVENT,
+  apiFetch,
+  clearAuthSession,
+  getStoredToken,
+  getStoredUser,
+} from "@/lib/api";
 import { LanguageToggle, useI18n } from "@/lib/i18n";
-import type { Project, User } from "@/lib/types";
+import type {
+  Project,
+  RateLimitedEventDetail,
+  SystemStatusResponse,
+  User,
+} from "@/lib/types";
 
 export default function HomePage() {
   const router = useRouter();
@@ -48,6 +64,12 @@ export default function HomePage() {
   const [demoEnabled, setDemoEnabled] = useState(true);
   const [showGlobalTokens, setShowGlobalTokens] = useState(false);
   const [showOAuthModal, setShowOAuthModal] = useState(false);
+  const [showSystemStatus, setShowSystemStatus] = useState(false);
+  const [systemStatus, setSystemStatus] = useState<SystemStatusResponse | null>(null);
+  const [rateLimitNotice, setRateLimitNotice] = useState<{
+    remainingSeconds: number | null;
+    bucket?: string;
+  } | null>(null);
 
   const demoCards = [
     {
@@ -106,8 +128,69 @@ export default function HomePage() {
     apiFetch<{ enabled: boolean }>("/api/v1/demos/status", {}, false)
       .then((res) => setDemoEnabled(res.enabled))
       .catch(() => {});
+    apiFetch<SystemStatusResponse>("/api/v1/system/status")
+      .then((res) => setSystemStatus(res))
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    function handleRateLimited(event: Event) {
+      const customEvent = event as CustomEvent<RateLimitedEventDetail>;
+      const rawRetry = customEvent.detail?.retryAfterSeconds;
+      const remainingSeconds =
+        typeof rawRetry === "number" && Number.isFinite(rawRetry)
+          ? Math.max(0, Math.ceil(rawRetry))
+          : null;
+      setRateLimitNotice({
+        remainingSeconds,
+        bucket: customEvent.detail?.bucket,
+      });
+    }
+    window.addEventListener(RATE_LIMITED_EVENT, handleRateLimited);
+    return () => window.removeEventListener(RATE_LIMITED_EVENT, handleRateLimited);
+  }, []);
+
+  const isRateLimitCountingDown =
+    rateLimitNotice !== null &&
+    rateLimitNotice.remainingSeconds !== null &&
+    rateLimitNotice.remainingSeconds > 0;
+
+  useEffect(() => {
+    if (!isRateLimitCountingDown) return;
+    const timer = window.setInterval(() => {
+      setRateLimitNotice((prev) => {
+        if (!prev || prev.remainingSeconds === null || prev.remainingSeconds <= 0) {
+          return prev;
+        }
+        return { ...prev, remainingSeconds: prev.remainingSeconds - 1 };
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isRateLimitCountingDown]);
+
+  const systemDotClass =
+    systemStatus === null
+      ? "bg-slate-300"
+      : !systemStatus.database.connected ||
+          (systemStatus.pubsub.mode === "redis" && !systemStatus.pubsub.connected)
+        ? "bg-rose-500"
+        : systemStatus.security.warnings.length > 0
+          ? "bg-amber-500"
+          : "bg-emerald-500";
+
+  function getRateLimitBucketLabel(bucket: string): string {
+    switch (bucket) {
+      case "auth":
+        return t("rateLimit.bucket.auth");
+      case "webhook":
+        return t("rateLimit.bucket.webhook");
+      case "api":
+        return t("rateLimit.bucket.api");
+      default:
+        return bucket;
+    }
+  }
 
   async function handleCreateProject(e: React.FormEvent) {
     e.preventDefault();
@@ -191,6 +274,19 @@ export default function HomePage() {
               <Link2 className="w-4 h-4 text-indigo-600" />
               {t("oauth.lobbyBtn")}
             </button>
+            <button
+              type="button"
+              onClick={() => setShowSystemStatus(true)}
+              aria-label={t("system.lobbyBtnAria")}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 transition"
+            >
+              <Activity className="w-4 h-4 text-indigo-600" />
+              <span>{t("system.lobbyBtn")}</span>
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full shrink-0 ${systemDotClass}`}
+              />
+            </button>
             {user && (
               <div className="text-right hidden sm:block">
                 <div className="text-sm font-medium text-slate-800">{user.display_name}</div>
@@ -244,6 +340,49 @@ export default function HomePage() {
             </button>
           </div>
         </div>
+
+        {rateLimitNotice && (
+          <div
+            role="alert"
+            className="mb-6 rounded-xl px-4 py-3 text-sm border bg-amber-50 border-amber-200 text-amber-900 flex items-start justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{t("rateLimit.bannerTitle")}</span>
+                  {rateLimitNotice.bucket && (
+                    <span className="px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-medium">
+                      {t("rateLimit.bucketLabel", {
+                        bucket: getRateLimitBucketLabel(rateLimitNotice.bucket),
+                      })}
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-amber-800 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>
+                    {rateLimitNotice.remainingSeconds === null
+                      ? t("rateLimit.bannerGeneric")
+                      : rateLimitNotice.remainingSeconds > 0
+                        ? t("rateLimit.bannerCountdown", {
+                            seconds: rateLimitNotice.remainingSeconds,
+                          })
+                        : t("rateLimit.bannerReady")}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRateLimitNotice(null)}
+              aria-label={t("rateLimit.dismissAria")}
+              className="p-1 rounded-lg text-amber-700 hover:text-amber-900 hover:bg-amber-100 transition shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {feedback && (
           <div
@@ -496,6 +635,13 @@ export default function HomePage() {
             .then((me) => setUser(me))
             .catch(() => {});
         }}
+      />
+
+      <SystemStatusModal
+        open={showSystemStatus}
+        onClose={() => setShowSystemStatus(false)}
+        initialStatus={systemStatus}
+        onStatusLoaded={setSystemStatus}
       />
     </div>
   );
