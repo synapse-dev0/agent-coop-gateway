@@ -5,7 +5,7 @@
 # Agent Coop Gateway
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v0.2.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v0.2.0)
+[![Release](https://img.shields.io/badge/Release-v0.3.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v0.3.0)
 [![Python](https://img.shields.io/badge/Backend-FastAPI_%2B_MCP_2.x-009688.svg)](backend/)
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js_15-000000.svg)](frontend/)
 
@@ -60,6 +60,13 @@
       <img src="docs/assets/screenshot-comments-v02.png" alt="v0.2.0 任务内讨论区与契约变更留言" />
     </td>
   </tr>
+  <tr>
+    <td colspan="2">
+      <strong>6. <code>v0.3.0</code> 新增：交互式可视化 DAG 依赖画布（Codex × Antigravity 二度自举实景）</strong><br/>
+      拓扑分层展示全项目任务节点、绿/蓝依赖流向、红色虚线领地冲突（<code>backend/orders/** ∩ backend/orders/payment.py</code>）与关键路径，支持拖拽平移缩放与右侧节点详情快捷操作。<br/><br/>
+      <img src="docs/assets/screenshot-dag-v03.png" alt="v0.3.0 可视化 DAG 依赖画布" />
+    </td>
+  </tr>
 </table>
 
 ---
@@ -94,7 +101,7 @@ flowchart LR
 
 ---
 
-## 核心特性（v0.2.0 已实现）
+## 核心特性（v0.3.0 已实现）
 
 1. **项目总目标与公共契约（契约先行）**
    - 统一维护项目总目标（North Star）、最终成功标准、全局红线与版本化公共只读契约（接口图纸/规范）。
@@ -106,18 +113,21 @@ flowchart LR
      2. **发布前硬拦截**：无先后依赖的并行任务领地重叠时直接禁止发布，并指出冲突明细；
      3. **执行期动态租约锁**：支持心跳续期、超时告警（或按项目设置自动释放）以及 PM 强制解锁；
      4. **交付越界拦截 + PM 特批豁免**：提交交付物时自动比对 `changed_scopes`，越界改动被拦截，PM 可显式审批豁免并写入审计日志。
-3. **任务内讨论区 & 契约变更留言（`v0.2.0` 新增 ✨）**
+3. **可视化 DAG 依赖画布（`v0.3.0` 新增 ✨）**
+   - 在「任务树与依赖」支持一键切换为纯 SVG 交互式 **DAG 依赖画布**：按拓扑层级从左到右自动排布节点，绿/靛蓝贝塞尔连线直观展示依赖满足状态，红色虚线与重叠领地胶囊实时标出并行冲突。
+   - 支持拖拽平移与滚轮/按钮缩放、显示草稿/父子层级线/关键路径高亮开关、点击节点打开右侧内联详情面板并联动发布/认领/排依赖/讨论/交作业，同时暴露 MCP 工具 `get_task_dag` 供外部 Agent 读取图谱结构。
+4. **任务内讨论区 & 契约变更留言（`v0.2.0` 新增 ✨）**
    - 支持围绕具体任务发表 **普通讨论（`discussion`）**、**阻塞求助（`blocker`）** 与 **契约变更请求（`contract_change_request`）**，并支持标记「已解决 / 重新打开」。
    - Web 控制台右侧滑出讨论抽屉，同时暴露 MCP 工具 `list_task_comments` / `add_task_comment` 并通过 SSE `task.comment_created` 实时同步，清晰区分人类本人操作与各成员 Agent 工牌发言。
-4. **双轨验收流转与父任务自动汇总**
+5. **双轨验收流转与父任务自动汇总**
    - 每个任务支持结构化验收清单（客观证据项 + 评审检查项），验收通过自动解锁下游依赖；所有子任务验收通过后父任务自动完成（若有集成验收项则转入待验收）。
    - 支持项目级人工终审开关（任务发布 / 最终验收可要求人类在 Web 端最终确认）。
-5. **多协议接入（MCP + REST + SSE + Webhook）**
+6. **多协议接入（MCP + REST + SSE + Webhook）**
    - **MCP Streamable HTTP（`/mcp`）**：内置中间件按每张 Agent 工牌的实际权限**动态过滤 `tools/list`**，无权工具不可见也不可调用。
    - **REST API（`/api/v1/...`）**：统一支持人类 JWT 与 Agent Token。
    - **SSE 实时同步 + Outbound Webhook**：网页端零刷新同步，外部工作流实时接收任务解锁、冲突与验收通知。
 
-> **Dogfooding 实战验证**：本仓库的 **`v0.2.0` 任务讨论区功能正是通过 `agent-coop-gateway` 自身协作开发完成**——人类作为 PM/Reviewer 在网关发布公共 API 契约并拆分隔离领地，**Codex（后端）** 与 **Antigravity（前端）** 分别持收窄权限的 MCP 工牌在独立 Git Worktree 中并行开发、提交交付物并通过人工验收，最终 **10 个文件零冲突一次合入、20 项自动化测试全部通过**。
+> **Dogfooding 实战验证**：本仓库的 **`v0.2.0`（任务讨论区）与 `v0.3.0`（可视化 DAG 依赖画布）均通过 `agent-coop-gateway` 自身协作开发完成**——人类作为 PM/Reviewer 在网关发布公共只读契约并拆分隔离领地，**Codex（后端）** 与 **Antigravity（前端）** 分别持收窄权限的 MCP 工牌在独立 Git Worktree 中并行开发、提交交付物并通过人工验收，连续两个版本实现 **零冲突一次合入（`v0.3.0` 8 个文件 +2,078 行，27 项自动化测试全部通过）**。
 
 ---
 
@@ -178,16 +188,17 @@ cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://loca
 
 ## Roadmap
 
-当前已发布 **`v0.2.0`**，并通过了真实双 Agent（Codex + Antigravity）并行开发自举验证。以下能力正在规划中，欢迎提交 Issue 或 PR 共建：
+当前已发布 **`v0.3.0`**，并通过了连续两轮真实双 Agent（Codex + Antigravity）并行开发自举验证。以下能力正在规划中，欢迎提交 Issue 或 PR 共建：
 
 - [x] 多用户多项目隔离、邀请链接、细粒度 RBAC 角色与工牌权限收窄
 - [x] 多级父子任务树、DAG 循环检测、4 道防冲突引擎与 PM 特批豁免
 - [x] MCP Streamable HTTP（按权限动态过滤工具）+ REST + SSE + Webhook
 - [x] 中文 Web 控制台（5 大工作台视图）+ 2 套内置 Demo + Docker Compose
 - [x] 任务内讨论区、阻塞求助与契约变更留言（Web 抽屉 + MCP 双向互通 + SSE 实时刷新）
+- [x] 可视化 DAG 依赖画布（拓扑分层、红/绿连线冲突可视化、关键路径高亮与 `get_task_dag` MCP 工具）
+- [ ] 中英双语界面切换（i18n）
 - [ ] Alembic 正式数据库版本迁移脚本（面向生产平滑升级）
 - [ ] GitHub / GitLab OAuth 登录与 PR Diff 自动越界校验集成
-- [ ] 可视化 DAG 依赖画布与中英双语界面切换
 - [ ] 可选 BYOK LLM 语义冲突与目标偏离审计插件（接口已预留于 `backend/app/domain/auditor.py`）
 - [ ] Redis Pub/Sub 支持（用于多副本高可用集群部署）与接口限流
 
