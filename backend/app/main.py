@@ -9,7 +9,9 @@ from app.api.comments import router as comments_router
 from app.api.demos import router as demos_router
 from app.api.events import router as events_router
 from app.api.github_integration import router as github_integration_router
+from app.api.notifications import router as notifications_router
 from app.api.projects import router as projects_router
+from app.api.reports import router as reports_router
 from app.api.tasks import router as tasks_router
 from app.api.tokens import router as tokens_router
 from app.config import settings
@@ -55,6 +57,8 @@ def create_app() -> FastAPI:
     application.include_router(tasks_router)
     application.include_router(comments_router)
     application.include_router(events_router)
+    application.include_router(notifications_router)
+    application.include_router(reports_router)
     application.include_router(github_integration_router)
 
     @application.get("/health")

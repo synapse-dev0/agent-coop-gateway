@@ -10,7 +10,7 @@ from app.domain.events import event_broker
 
 REVISION_0002 = "0002_user_scoped_agent_tokens"
 REVISION_0003 = "0003_submission_cli_verification"
-REVISION_0004 = "0004_github_integration"
+REVISION_0005 = "0005_notifications"
 
 
 @pytest.fixture
@@ -187,7 +187,7 @@ async def test_init_db_migrates_v04_and_preserves_submissions(tmp_path, monkeypa
         await init_db(engine)
 
         async with engine.connect() as connection:
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == REVISION_0004
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == REVISION_0005
             submission = await connection.execute(
                 text("SELECT summary, verification_source, verification_metadata FROM task_submissions")
             )

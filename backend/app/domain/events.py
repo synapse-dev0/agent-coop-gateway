@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models import AuditLog, WebhookDelivery, WebhookSubscription
+from app.models import AuditLog, Task, WebhookDelivery, WebhookSubscription
 from app.rbac import ActorContext
 
 
@@ -131,6 +131,15 @@ async def emit_project_event(
     actor: ActorContext | None = None,
     dispatch_webhooks: bool = True,
 ) -> dict[str, Any]:
+    # Lease expiry clears the claimant before emitting; capture the persisted owner
+    # before webhook queries or notification queries autoflush that change.
+    if event_type == "task.lease_auto_released" and not data.get("claimed_by_user_id"):
+        with db.no_autoflush:
+            previous_owner = await db.scalar(
+                select(Task.claimed_by_user_id).where(Task.id == data.get("task_id"), Task.project_id == project_id)
+            )
+        data = {**data, "claimed_by_user_id": previous_owner}
+    pending_changes = bool(db.new or db.dirty or db.deleted)
     event_payload: dict[str, Any] = {
         "event": event_type,
         "project_id": project_id,
@@ -174,4 +183,7 @@ async def emit_project_event(
                     )
                 )
 
+    from app.domain.notifications import dispatch_notifications_for_event
+
+    await dispatch_notifications_for_event(db, project_id, event_type, data, actor, commit=not pending_changes)
     return event_payload
