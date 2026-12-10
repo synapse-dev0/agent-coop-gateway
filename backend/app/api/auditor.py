@@ -72,7 +72,7 @@ async def test_auditor(
 @router.get("/auditor/runs", response_model=list[SemanticAuditRunOut])
 async def list_auditor_runs(
     target_type: AuditTargetType | None = None, target_id: str | None = None,
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=50, ge=1, le=200),
     ctx: tuple[Project, ActorContext] = Depends(get_project_actor), db: AsyncSession = Depends(get_db),
 ):
     project, actor = ctx
