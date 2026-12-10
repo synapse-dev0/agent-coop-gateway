@@ -37,13 +37,18 @@ def decode_access_token(token: str) -> dict | None:
         return None
 
 
-def generate_agent_token() -> tuple[str, str, str]:
+def generate_agent_token(scope_type: str = "project") -> tuple[str, str, str]:
     """Return (raw_token, token_prefix, token_hash)."""
     raw_secret = secrets.token_urlsafe(32)
-    raw_token = f"acg_{raw_secret}"
-    prefix = raw_token[:14]
+    marker = "acgu_" if scope_type == "user" else "acg_"
+    raw_token = f"{marker}{raw_secret}"
+    prefix = raw_token[: len(marker) + 10]
     token_hash = hash_agent_token(raw_token)
     return raw_token, prefix, token_hash
+
+
+def is_agent_token(raw: str) -> bool:
+    return raw.startswith(("acg_", "acgu_"))
 
 
 def hash_agent_token(raw_token: str) -> str:

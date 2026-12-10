@@ -83,7 +83,14 @@ class AgentToken(Base):
     __tablename__ = "agent_tokens"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    project_id: Mapped[str] = mapped_column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    scope_type: Mapped[str] = mapped_column(String(16), default="project", server_default="project", nullable=False)
+    default_project_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("projects.id", name="agent_tokens_default_project_id_fkey", ondelete="SET NULL"),
+        nullable=True,
+    )
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     agent_type: Mapped[str] = mapped_column(String(64), default="custom", nullable=False)
@@ -94,6 +101,27 @@ class AgentToken(Base):
     is_revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+def install_sqlite_default_project_cleanup(connection: Connection) -> None:
+    if connection.dialect.name == "sqlite":
+        # Match ON DELETE SET NULL on connections with foreign key enforcement disabled.
+        connection.exec_driver_sql("""
+            CREATE TRIGGER IF NOT EXISTS agent_tokens_clear_default_project
+            AFTER DELETE ON projects
+            BEGIN UPDATE agent_tokens SET default_project_id = NULL WHERE default_project_id = OLD.id; END
+        """)
+
+
+@event.listens_for(AgentToken.__table__, "after_create")
+def _create_sqlite_default_project_cleanup(_table, connection: Connection, **_kwargs) -> None:
+    install_sqlite_default_project_cleanup(connection)
+
+
+@event.listens_for(AgentToken.__table__, "before_drop")
+def _drop_sqlite_default_project_cleanup(_table, connection: Connection, **_kwargs) -> None:
+    if connection.dialect.name == "sqlite":
+        connection.exec_driver_sql("DROP TRIGGER IF EXISTS agent_tokens_clear_default_project")
 
 
 class Contract(Base):
