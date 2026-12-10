@@ -1,16 +1,187 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, ExternalLink, FileCheck2, ShieldAlert, XCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  FileCheck2,
+  FileDiff,
+  FileText,
+  GitBranch,
+  GitCommitHorizontal,
+  ShieldAlert,
+  ShieldCheck,
+  Terminal,
+  XCircle,
+} from "lucide-react";
 
 import { apiFetch, getApiBase } from "@/lib/api";
-import type { Project, Submission, TaskItem } from "@/lib/types";
+import type { Project, Submission, TaskItem, VerificationMetadata } from "@/lib/types";
 
 interface Props {
   project: Project;
   tasks: TaskItem[];
   submissions: Submission[];
   onRefresh: () => Promise<void>;
+}
+
+function formatVerifiedAt(value?: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN");
+}
+
+function hasVerificationMetadata(meta?: VerificationMetadata | null): meta is VerificationMetadata {
+  return Boolean(meta && Object.keys(meta).length > 0);
+}
+
+function VerificationBadges({ submission }: { submission: Submission }) {
+  const isCliVerified = submission.verification_source === "cli_verified";
+  const meta = submission.verification_metadata;
+  const testPassed = meta?.test_passed;
+  const exitCode = typeof meta?.test_exit_code === "number" ? meta.test_exit_code : null;
+
+  return (
+    <div className="inline-flex flex-wrap items-center gap-1.5">
+      {isCliVerified ? (
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          CLI 实测验真
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-medium">
+          <FileText className="w-3 h-3" />
+          手动上报
+        </span>
+      )}
+
+      {isCliVerified && testPassed === true && (
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-800 border border-emerald-200 font-medium">
+          <CheckCircle2 className="w-3 h-3" />
+          测试通过{exitCode !== null ? ` · exit ${exitCode}` : ""}
+        </span>
+      )}
+
+      {isCliVerified && testPassed === false && (
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-medium">
+          <XCircle className="w-3 h-3" />
+          测试失败{exitCode !== null ? ` · exit ${exitCode}` : ""}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function VerificationEvidenceCard({ submission }: { submission: Submission }) {
+  const meta = submission.verification_metadata;
+  if (!hasVerificationMetadata(meta)) return null;
+
+  const isCliVerified = submission.verification_source === "cli_verified";
+  const verifiedTime = formatVerifiedAt(meta.verified_at);
+  const diffFilesCount = typeof meta.diff_files_count === "number" ? meta.diff_files_count : null;
+  const testExitCode = typeof meta.test_exit_code === "number" ? meta.test_exit_code : null;
+  const outputTail = typeof meta.test_output_tail === "string" && meta.test_output_tail.trim() ? meta.test_output_tail : null;
+  const outputLineCount = outputTail ? outputTail.split(/\r?\n/).length : 0;
+
+  return (
+    <div
+      className={`rounded-xl border bg-white p-3.5 space-y-2.5 text-xs ${
+        isCliVerified ? "border-emerald-200/80" : "border-slate-200"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 font-semibold text-slate-800">
+          <ShieldCheck className={`w-4 h-4 ${isCliVerified ? "text-emerald-600" : "text-slate-500"}`} />
+          <span>实测验真证据</span>
+          {meta.cli_version && (
+            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono font-normal">
+              coop-cli v{meta.cli_version}
+            </span>
+          )}
+        </div>
+        {verifiedTime && (
+          <span className="inline-flex items-center gap-1 text-slate-500">
+            <Clock className="w-3 h-3" />
+            {verifiedTime}
+          </span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600">
+        {meta.base_ref && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-slate-500">对比基准：</span>
+            <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono">{meta.base_ref}</code>
+          </div>
+        )}
+
+        {(meta.git_branch || meta.git_commit_sha) && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {meta.git_branch && (
+              <span className="inline-flex items-center gap-1">
+                <GitBranch className="w-3.5 h-3.5 text-slate-400" />
+                <code className="font-mono text-slate-800">{meta.git_branch}</code>
+              </span>
+            )}
+            {meta.git_commit_sha && (
+              <span className="inline-flex items-center gap-1" title={meta.git_commit_sha}>
+                <GitCommitHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                <code className="font-mono text-slate-800">{meta.git_commit_sha.slice(0, 10)}</code>
+              </span>
+            )}
+          </div>
+        )}
+
+        {(diffFilesCount !== null || meta.diff_stat) && (
+          <div className="sm:col-span-2 flex items-start gap-1.5 flex-wrap">
+            <FileDiff className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {diffFilesCount !== null && (
+                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                  {diffFilesCount} 个改动文件
+                </span>
+              )}
+              {meta.diff_stat && <code className="font-mono text-slate-700">{meta.diff_stat}</code>}
+            </div>
+          </div>
+        )}
+
+        {meta.test_command && (
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5">
+            <code className="font-mono text-slate-800 break-all">$ {meta.test_command}</code>
+            {testExitCode !== null && (
+              <span
+                className={`shrink-0 px-1.5 py-0.5 rounded font-mono ${
+                  testExitCode === 0
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-rose-100 text-rose-800"
+                }`}
+              >
+                exit {testExitCode}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {outputTail && (
+        <details className="rounded-lg border border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
+          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-900 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5">
+              <Terminal className="w-3.5 h-3.5 text-emerald-400" />
+              测试尾部输出日志（点击展开 / 收起）
+            </span>
+            <span className="text-[11px] text-slate-400 font-mono">{outputLineCount} 行</span>
+          </summary>
+          <pre className="border-t border-slate-800 px-3 py-2.5 text-[11px] leading-relaxed font-mono text-emerald-200 whitespace-pre-wrap break-all max-h-64 overflow-y-auto">
+            {outputTail}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
 }
 
 export default function ReviewsTab({ project, tasks, submissions, onRefresh }: Props) {
@@ -107,11 +278,12 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
             return (
               <div key={sub.id} className="bg-rose-50/60 rounded-2xl border border-rose-200 p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-slate-900">{t?.title || sub.task_id}</span>
-                    <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-medium">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-medium">
                       越界已拦截
                     </span>
+                    <VerificationBadges submission={sub} />
                   </div>
                   {canWaive && (
                     <button
@@ -134,6 +306,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                     </span>
                   ))}
                 </div>
+                <VerificationEvidenceCard submission={sub} />
               </div>
             );
           })}
@@ -187,7 +360,10 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
 
                 {latestSub && (
                   <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5 text-xs">
-                    <div className="font-semibold text-slate-800">交付摘要：{latestSub.summary}</div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-semibold text-slate-800">交付摘要：{latestSub.summary}</div>
+                      <VerificationBadges submission={latestSub} />
+                    </div>
                     {latestSub.waiver_reason && (
                       <div className="flex items-center gap-1.5 text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -208,6 +384,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                         </a>
                       )}
                     </div>
+                    <VerificationEvidenceCard submission={latestSub} />
                     {latestSub.changed_scopes.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-slate-500">改动清单：</span>

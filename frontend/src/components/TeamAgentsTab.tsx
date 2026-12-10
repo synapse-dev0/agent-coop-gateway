@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Bell, Bot, Check, Copy, Globe, KeyRound, Plus, Terminal, Trash2, UserPlus, Users } from "lucide-react";
 
+import CliQuickstartCard from "@/components/CliQuickstartCard";
 import { apiFetch } from "@/lib/api";
 import {
   ROLE_LABELS,
@@ -384,6 +385,9 @@ export default function TeamAgentsTab({
           )}
         </div>
       </div>
+
+      {/* coop-cli Quickstart Card */}
+      <CliQuickstartCard project={project} />
 
       {/* Members & Invitations */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
