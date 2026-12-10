@@ -7,7 +7,8 @@ from sqlalchemy import desc, select
 
 import app.database as database_mod
 from app.api.comments import create_task_comment_service, list_task_comments_service
-from app.api.deps import resolve_agent_token_actor
+from app.api.deps import require_permission, resolve_agent_token_actor
+from app.domain.dag import load_task_dag
 from app.domain.tasks import (
     _load_project_graph,
     check_conflicts,
@@ -57,6 +58,7 @@ TOOL_REQUIRED_PERMISSIONS: dict[str, set[str]] = {
     "get_project_overview": {PERM_PROJECT_READ},
     "list_contracts": {PERM_CONTRACT_READ},
     "get_task_tree": {PERM_TASK_READ},
+    "get_task_dag": {PERM_TASK_READ},
     "get_task_detail": {PERM_TASK_READ},
     "list_task_comments": {PERM_TASK_READ},
     "add_task_comment": {PERM_TASK_READ},
@@ -206,6 +208,15 @@ async def get_task_tree(ctx: Context, status_filter: str | None = None) -> list[
         if status_filter:
             items = [t for t in items if t.status == status_filter]
         return [t.model_dump(mode="json") for t in items]
+
+
+async def get_task_dag(ctx: Context, include_drafts: bool = True) -> dict[str, Any]:
+    """获取项目任务的 DAG 拓扑层级、依赖与冲突边及关键路径。"""
+    project, actor = await _resolve_mcp_actor(ctx.headers)
+    require_permission(actor, PERM_TASK_READ)
+    async with database_mod.async_session_factory() as db:
+        dag = await load_task_dag(db, project.id, include_drafts)
+        return dag.model_dump(mode="json")
 
 
 async def get_task_detail(ctx: Context, task_id: str) -> dict[str, Any]:
@@ -511,6 +522,7 @@ def build_mcp_server() -> MCPServer:
     srv.add_tool(get_project_overview)
     srv.add_tool(list_contracts)
     srv.add_tool(get_task_tree)
+    srv.add_tool(get_task_dag)
     srv.add_tool(get_task_detail)
     srv.add_tool(list_task_comments)
     srv.add_tool(add_task_comment)

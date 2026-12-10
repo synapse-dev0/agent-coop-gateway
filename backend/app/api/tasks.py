@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_project_actor, require_permission
 from app.config import settings
 from app.database import get_db
+from app.domain.dag import load_task_dag
 from app.domain.tasks import (
     _load_project_graph,
     check_conflicts,
@@ -40,6 +41,7 @@ from app.schemas import (
     SubmissionOut,
     SubmissionWaiveRequest,
     TaskCreate,
+    TaskDagOut,
     TaskDependenciesUpdate,
     TaskOut,
     TaskSplitRequest,
@@ -80,6 +82,17 @@ async def create_task(
 ) -> TaskOut:
     project, actor = ctx
     return await create_task_service(db, project, actor, payload)
+
+
+@router.get("/projects/{project_id}/tasks/dag", response_model=TaskDagOut)
+async def get_task_dag(
+    include_drafts: bool = True,
+    ctx: tuple[Project, ActorContext] = Depends(get_project_actor),
+    db: AsyncSession = Depends(get_db),
+) -> TaskDagOut:
+    project, actor = ctx
+    require_permission(actor, PERM_TASK_READ)
+    return await load_task_dag(db, project.id, include_drafts)
 
 
 @router.get("/projects/{project_id}/tasks/{task_id}", response_model=TaskOut)
