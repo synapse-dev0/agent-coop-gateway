@@ -9,7 +9,7 @@ import app.database as database
 from alembic import command
 from app.database import ALEMBIC_INI, init_db, make_engine
 from app.domain.events import emit_project_event
-from app.models import Project, ProjectMember, Task, TaskSubmission, User
+from app.models import ConflictRecord, Project, ProjectMember, Task, TaskSubmission, User
 from app.rbac import ActorContext
 from app.security import create_access_token
 
@@ -626,3 +626,58 @@ def test_postgresql_migration_uses_native_false_default(monkeypatch):
     assert "ON DELETE SET NULL" in sql
     assert "ON DELETE CASCADE" in sql
     assert "CREATE TRIGGER" not in sql
+
+
+async def test_english_report_localizes_chinese_conflict_records(client, world):
+    users, pid, tid, _ = world
+    auth = headers(users["owner"])
+    async with database.async_session_factory() as db:
+        primary = await db.get(Task, tid)
+        primary.exclusive_scopes = ["backend/api/**"]
+        other = Task(
+            project_id=pid,
+            title="Build UI",
+            created_by_user_id=users["owner"],
+            exclusive_scopes=["backend/api/routes.py"],
+        )
+        db.add(other)
+        await db.flush()
+        db.add(
+            ConflictRecord(
+                project_id=pid,
+                conflict_type="scope_overlap",
+                task_id=primary.id,
+                related_task_id=other.id,
+                overlapping_scopes=["backend/api/routes.py"],
+                message="并行任务「Implement API」与「Build UI」存在领地重叠：backend/api/routes.py。",
+                resolution_status="open",
+            )
+        )
+        db.add(
+            ConflictRecord(
+                project_id=pid,
+                conflict_type="out_of_bounds_change",
+                task_id=primary.id,
+                overlapping_scopes=["infra/deploy.yml"],
+                message="任务「Implement API」提交的改动包含越界路径/标签：infra/deploy.yml",
+                resolution_status="waived",
+                resolved_by_user_id=users["pm"],
+                resolution_note="Approved hotfix",
+            )
+        )
+        await db.commit()
+
+    en_report = (await client.get(f"/api/v1/projects/{pid}/report?format=json&lang=en", headers=auth)).json()
+    en_md = en_report["markdown"]
+    assert "Parallel tasks &quot;Implement API&quot; and &quot;Build UI&quot;" in en_md or (
+        'Parallel tasks "Implement API" and "Build UI" have overlapping exclusive scopes: backend/api/routes.py.'
+        in en_md
+    )
+    assert 'Submission on task "Implement API" touches out-of-bounds paths/tags: infra/deploy.yml' in en_md
+    assert "存在领地重叠" not in en_md
+    assert "提交的改动包含越界路径" not in en_md
+
+    zh_report = (await client.get(f"/api/v1/projects/{pid}/report?format=json&lang=zh", headers=auth)).json()
+    zh_md = zh_report["markdown"]
+    assert "存在领地重叠" in zh_md
+    assert "提交的改动包含越界路径" in zh_md

@@ -23,6 +23,7 @@ import {
 
 import { apiFetch } from "@/lib/api";
 import { type Locale, useI18n } from "@/lib/i18n";
+import { MESSAGES, type TranslationKey } from "@/lib/messages";
 import type { AuditLogItem, ProjectOverview, ProjectReportResponse } from "@/lib/types";
 
 interface Props {
@@ -283,6 +284,23 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
   const [reportCopied, setReportCopied] = useState(false);
   const [previewMode, setPreviewMode] = useState<"rendered" | "raw">("rendered");
 
+  function tReport(key: TranslationKey, params?: Record<string, string | number>): string {
+    const template = MESSAGES[reportLang][key] ?? MESSAGES.zh[key];
+    if (!params) return template;
+    return template.replace(/\{(\w+)\}/g, (_, name: string) =>
+      Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : `{${name}}`
+    );
+  }
+
+  function formatReportDateTime(value: string | null | undefined): string {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return date.toLocaleString(reportLang === "en" ? "en-US" : "zh-CN", {
+      hour12: false,
+    });
+  }
+
   async function fetchReport(targetLang: Locale) {
     setReportLoading(true);
     setReportError("");
@@ -292,7 +310,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
       );
       setReportData(data);
     } catch (err) {
-      setReportError(err instanceof Error ? err.message : t("report.loadFailed"));
+      setReportError(err instanceof Error ? err.message : MESSAGES[targetLang]["report.loadFailed"]);
     } finally {
       setReportLoading(false);
     }
@@ -331,7 +349,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
         setReportCopied(true);
         setTimeout(() => setReportCopied(false), 2000);
       } catch {
-        setReportError(t("report.copyFailed"));
+        setReportError(tReport("report.copyFailed"));
       }
     }
   }
@@ -695,14 +713,14 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                 <div className="flex items-center gap-2">
                   <FileText className="w-5 h-5 text-indigo-600 shrink-0" />
                   <h3 className="text-base font-bold text-slate-900 truncate">
-                    {t("report.modalTitle")} · {project.name}
+                    {tReport("report.modalTitle")} · {project.name}
                   </h3>
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">{t("report.modalSubtitle")}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{tReport("report.modalSubtitle")}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium">
-                  <span className="px-2 text-slate-500">{t("report.langLabel")}</span>
+                  <span className="px-2 text-slate-500">{tReport("report.langLabel")}</span>
                   <button
                     type="button"
                     onClick={() => handleSwitchReportLang("zh")}
@@ -713,7 +731,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    {t("report.langZh")}
+                    {tReport("report.langZh")}
                   </button>
                   <button
                     type="button"
@@ -725,7 +743,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    {t("report.langEn")}
+                    {tReport("report.langEn")}
                   </button>
                 </div>
 
@@ -733,7 +751,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                   type="button"
                   onClick={() => fetchReport(reportLang)}
                   disabled={reportLoading}
-                  title={t("common.refresh")}
+                  title={tReport("common.refresh")}
                   className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 disabled:opacity-50"
                 >
                   <RefreshCw className={`w-4 h-4 ${reportLoading ? "animate-spin" : ""}`} />
@@ -741,7 +759,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                 <button
                   type="button"
                   onClick={() => setReportOpen(false)}
-                  title={t("common.close")}
+                  title={tReport("common.close")}
                   className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 >
                   <X className="w-4 h-4" />
@@ -754,7 +772,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
               {reportLoading && !reportData ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500 text-sm">
                   <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-                  <span>{t("report.loading")}</span>
+                  <span>{tReport("report.loading")}</span>
                 </div>
               ) : reportError ? (
                 <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 flex items-center justify-between gap-3 text-sm text-rose-700">
@@ -764,7 +782,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                     onClick={() => fetchReport(reportLang)}
                     className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-100"
                   >
-                    {t("common.retry")}
+                    {tReport("common.retry")}
                   </button>
                 </div>
               ) : reportData ? (
@@ -772,7 +790,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                   {/* Meta & Actions Bar */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="text-xs text-slate-500">
-                      {t("report.generatedAt", { time: formatDateTime(reportData.generated_at) })}
+                      {tReport("report.generatedAt", { time: formatReportDateTime(reportData.generated_at) })}
                       {reportData.filename && (
                         <span className="ml-2 font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
                           {reportData.filename}
@@ -788,12 +806,12 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                         {reportCopied ? (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            <span className="text-emerald-700">{t("report.copiedMarkdown")}</span>
+                            <span className="text-emerald-700">{tReport("report.copiedMarkdown")}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>{t("report.copyMarkdown")}</span>
+                            <span>{tReport("report.copyMarkdown")}</span>
                           </>
                         )}
                       </button>
@@ -803,7 +821,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 transition shadow-xs"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        <span>{t("report.downloadMd")}</span>
+                        <span>{tReport("report.downloadMd")}</span>
                       </button>
                     </div>
                   </div>
@@ -813,14 +831,14 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                     <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
                       <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        {t("report.statsCompletion")}
+                        {tReport("report.statsCompletion")}
                       </div>
                       <div className="flex items-baseline gap-2">
                         <span className="text-2xl font-bold text-slate-900">
                           {reportData.summary_stats.completion_percent}%
                         </span>
                         <span className="text-xs text-slate-500">
-                          {t("report.statsCompletionDetail", {
+                          {tReport("report.statsCompletionDetail", {
                             done: reportData.summary_stats.done_tasks,
                             leaf: reportData.summary_stats.leaf_tasks,
                             total: reportData.summary_stats.total_tasks,
@@ -834,7 +852,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                         />
                       </div>
                       <div className="text-xs text-slate-600">
-                        {t("report.statsInFlow", {
+                        {tReport("report.statsInFlow", {
                           inProgress: reportData.summary_stats.in_progress_tasks,
                           inReview: reportData.summary_stats.in_review_tasks,
                           blocked: reportData.summary_stats.blocked_tasks,
@@ -845,26 +863,26 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                     <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
                       <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                        {t("report.statsVerification")}
+                        {tReport("report.statsVerification")}
                       </div>
                       <div className="text-lg font-bold text-slate-900">
-                        {t("report.statsTotalSubmissions", {
+                        {tReport("report.statsTotalSubmissions", {
                           total: reportData.summary_stats.total_submissions,
                         })}
                       </div>
                       <div className="flex flex-wrap gap-1.5 text-[11px]">
                         <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-                          {t("report.statsCliVerified", {
+                          {tReport("report.statsCliVerified", {
                             count: reportData.summary_stats.cli_verified_submissions,
                           })}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 font-medium">
-                          {t("report.statsCiVerified", {
+                          {tReport("report.statsCiVerified", {
                             count: reportData.summary_stats.ci_verified_submissions,
                           })}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-medium">
-                          {t("report.statsSelfReported", {
+                          {tReport("report.statsSelfReported", {
                             count: reportData.summary_stats.self_reported_submissions,
                           })}
                         </span>
@@ -881,17 +899,17 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                               : "text-slate-400"
                           }`}
                         />
-                        {t("report.statsConflicts")}
+                        {tReport("report.statsConflicts")}
                       </div>
                       <div className="text-sm font-semibold text-slate-900">
-                        {t("report.statsConflictsDetail", {
+                        {tReport("report.statsConflictsDetail", {
                           total: reportData.summary_stats.total_conflicts,
                           open: reportData.summary_stats.open_conflicts,
                           waived: reportData.summary_stats.waived_conflicts,
                         })}
                       </div>
                       <div className="text-xs text-slate-600">
-                        {t("report.statsCommentsDetail", {
+                        {tReport("report.statsCommentsDetail", {
                           comments: reportData.summary_stats.total_comments,
                           blockers: reportData.summary_stats.unresolved_blockers,
                         })}
@@ -904,26 +922,26 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                     <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
                       <Users className="w-4 h-4 text-indigo-600" />
                       <h4 className="text-sm font-bold text-slate-900">
-                        {t("report.contributorsTitle")}
+                        {tReport("report.contributorsTitle")}
                       </h4>
                     </div>
                     {reportData.contributors.length === 0 ? (
-                      <div className="p-4 text-xs text-slate-500">{t("report.contributorsEmpty")}</div>
+                      <div className="p-4 text-xs text-slate-500">{tReport("report.contributorsEmpty")}</div>
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs text-left">
                           <thead className="bg-slate-50/70 text-slate-600 border-b border-slate-200">
                             <tr>
-                              <th className="px-4 py-2.5 font-semibold">{t("report.colContributor")}</th>
-                              <th className="px-4 py-2.5 font-semibold">{t("report.colAgents")}</th>
+                              <th className="px-4 py-2.5 font-semibold">{tReport("report.colContributor")}</th>
+                              <th className="px-4 py-2.5 font-semibold">{tReport("report.colAgents")}</th>
                               <th className="px-4 py-2.5 font-semibold text-right">
-                                {t("report.colCompleted")}
+                                {tReport("report.colCompleted")}
                               </th>
                               <th className="px-4 py-2.5 font-semibold text-right">
-                                {t("report.colSubmissions")}
+                                {tReport("report.colSubmissions")}
                               </th>
                               <th className="px-4 py-2.5 font-semibold text-right">
-                                {t("report.colReviews")}
+                                {tReport("report.colReviews")}
                               </th>
                             </tr>
                           </thead>
@@ -947,7 +965,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                                       ))}
                                     </div>
                                   ) : (
-                                    <span className="text-slate-400">{t("report.noAgents")}</span>
+                                    <span className="text-slate-400">{tReport("report.noAgents")}</span>
                                   )}
                                 </td>
                                 <td className="px-4 py-2.5 text-right font-semibold text-emerald-700">
@@ -971,7 +989,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                   <div className="rounded-xl border border-slate-200 overflow-hidden">
                     <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                       <h4 className="text-sm font-bold text-slate-900">
-                        {t("report.markdownPreviewTitle")}
+                        {tReport("report.markdownPreviewTitle")}
                       </h4>
                       <div className="inline-flex items-center rounded-lg bg-slate-200/70 p-0.5 text-xs font-medium">
                         <button
@@ -983,7 +1001,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
-                          {t("report.previewModeRendered")}
+                          {tReport("report.previewModeRendered")}
                         </button>
                         <button
                           type="button"
@@ -994,7 +1012,7 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
                               : "text-slate-600 hover:text-slate-900"
                           }`}
                         >
-                          {t("report.previewModeRaw")}
+                          {tReport("report.previewModeRaw")}
                         </button>
                       </div>
                     </div>

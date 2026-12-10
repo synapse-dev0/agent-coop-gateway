@@ -35,6 +35,32 @@ def _cell(value: object) -> str:
     )
 
 
+def _format_conflict_message(
+    conflict: ConflictRecord,
+    lang: Literal["zh", "en"],
+    task_titles: dict[str, str],
+    task_scopes: dict[str, list[str]],
+) -> str:
+    if lang == "zh":
+        return conflict.message
+    primary = task_titles.get(conflict.task_id or "", conflict.task_id or "Unknown task")
+    related = task_titles.get(conflict.related_task_id or "", conflict.related_task_id or "Unknown task")
+    scopes = ", ".join(conflict.overlapping_scopes or []) or "—"
+    if conflict.conflict_type == "cycle_dependency":
+        return "Cycle dependency detected: tasks cannot form a circular waiting loop."
+    if conflict.conflict_type == "parent_scope_violation":
+        return f'Subtask "{primary}" scopes [{scopes}] exceed parent task "{related}" exclusive scopes.'
+    if conflict.conflict_type == "scope_overlap":
+        return (
+            f'Parallel tasks "{primary}" and "{related}" have overlapping exclusive scopes: {scopes}. '
+            "Split scopes or add a dependency order."
+        )
+    if conflict.conflict_type == "out_of_bounds_change":
+        allowed = ", ".join(task_scopes.get(conflict.task_id or "", [])) or "none"
+        return f'Submission on task "{primary}" touches out-of-bounds paths/tags: {scopes} (allowed: {allowed}).'
+    return conflict.message
+
+
 async def build_project_report(
     db: AsyncSession, project: Project, lang: Literal["zh", "en"] = "zh"
 ) -> ProjectReportOut:
@@ -50,6 +76,8 @@ async def build_project_report(
     audits = await rows(AuditLog)
     parent_ids = {t.parent_id for t in tasks if t.parent_id}
     leaves = [t for t in tasks if t.id not in parent_ids]
+    task_titles = {t.id: t.title for t in tasks}
+    task_scopes = {t.id: list(t.exclusive_scopes or []) for t in tasks}
     statuses = Counter(t.status for t in leaves)
     sources = Counter(s.verification_source for s in submissions)
     stats = ProjectReportStats(
@@ -197,8 +225,9 @@ async def build_project_report(
             "resolved": tr("已解决", "Resolved"),
         }.get(conflict.resolution_status, conflict.resolution_status)
         resolver = display_names.get(conflict.resolved_by_user_id, conflict.resolved_by_user_id or "—")
+        conflict_msg = _format_conflict_message(conflict, lang, task_titles, task_scopes)
         lines.append(
-            f"- [{state}] {_cell(conflict.message)} (`{conflict.id}`) — {tr('处理人', 'Resolved by')}: {_cell(resolver)}; {tr('说明', 'Note')}: {_cell(conflict.resolution_note or '—')}"
+            f"- [{state}] {_cell(conflict_msg)} (`{conflict.id}`) — {tr('处理人', 'Resolved by')}: {_cell(resolver)}; {tr('说明', 'Note')}: {_cell(conflict.resolution_note or '—')}"
         )
     for submission in submissions:
         if submission.waived_by_user_id:
