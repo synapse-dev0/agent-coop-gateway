@@ -276,3 +276,48 @@ export const STATUS_META: Record<string, { label: string; color: string }> = {
   done: { label: "已完成", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   rejected: { label: "被打回", color: "bg-rose-50 text-rose-700 border-rose-200" },
 };
+
+export type TaskDagEdgeType = "dependency" | "hierarchy" | "conflict";
+
+export interface TaskDagNode {
+  id: string;
+  parent_id: string | null;
+  title: string;
+  status: TaskItem["status"];
+  priority: string;
+  is_leaf: boolean;
+  exclusive_scopes: string[];
+  claimed_by_user_id: string | null;
+  claimed_by_user_name: string | null;
+  depends_on_task_ids: string[];
+  child_ids: string[];
+  layer: number;
+  lane: number;
+  in_conflict: boolean;
+  is_critical_path: boolean;
+}
+
+export interface TaskDagEdge {
+  id: string;
+  source: string;
+  target: string;
+  edge_type: TaskDagEdgeType;
+  label: string;
+  is_satisfied: boolean;
+}
+
+export interface TaskDagSummary {
+  total_nodes: number;
+  leaf_nodes: number;
+  dependency_edges: number;
+  conflict_edges: number;
+  max_layer: number;
+  has_cycle: boolean;
+  critical_path_task_ids: string[];
+}
+
+export interface TaskDagOut {
+  nodes: TaskDagNode[];
+  edges: TaskDagEdge[];
+  summary: TaskDagSummary;
+}
