@@ -5,7 +5,7 @@
 # Agent Coop Gateway
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-v0.1.0--alpha_(MVP)-orange.svg)](#roadmap)
+[![Release](https://img.shields.io/badge/Release-v0.2.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v0.2.0)
 [![Python](https://img.shields.io/badge/Backend-FastAPI_%2B_MCP_2.x-009688.svg)](backend/)
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js_15-000000.svg)](frontend/)
 
@@ -87,7 +87,7 @@ flowchart LR
 
 ---
 
-## 核心特性（v0.1.0 MVP 已实现）
+## 核心特性（v0.2.0 已实现）
 
 1. **项目总目标与公共契约（契约先行）**
    - 统一维护项目总目标（North Star）、最终成功标准、全局红线与版本化公共只读契约（接口图纸/规范）。
@@ -99,13 +99,18 @@ flowchart LR
      2. **发布前硬拦截**：无先后依赖的并行任务领地重叠时直接禁止发布，并指出冲突明细；
      3. **执行期动态租约锁**：支持心跳续期、超时告警（或按项目设置自动释放）以及 PM 强制解锁；
      4. **交付越界拦截 + PM 特批豁免**：提交交付物时自动比对 `changed_scopes`，越界改动被拦截，PM 可显式审批豁免并写入审计日志。
-3. **双轨验收流转与父任务自动汇总**
+3. **任务内讨论区 & 契约变更留言（`v0.2.0` 新增 ✨）**
+   - 支持围绕具体任务发表 **普通讨论（`discussion`）**、**阻塞求助（`blocker`）** 与 **契约变更请求（`contract_change_request`）**，并支持标记「已解决 / 重新打开」。
+   - Web 控制台右侧滑出讨论抽屉，同时暴露 MCP 工具 `list_task_comments` / `add_task_comment` 并通过 SSE `task.comment_created` 实时同步，清晰区分人类本人操作与各成员 Agent 工牌发言。
+4. **双轨验收流转与父任务自动汇总**
    - 每个任务支持结构化验收清单（客观证据项 + 评审检查项），验收通过自动解锁下游依赖；所有子任务验收通过后父任务自动完成（若有集成验收项则转入待验收）。
    - 支持项目级人工终审开关（任务发布 / 最终验收可要求人类在 Web 端最终确认）。
-4. **多协议接入（MCP + REST + SSE + Webhook）**
+5. **多协议接入（MCP + REST + SSE + Webhook）**
    - **MCP Streamable HTTP（`/mcp`）**：内置中间件按每张 Agent 工牌的实际权限**动态过滤 `tools/list`**，无权工具不可见也不可调用。
    - **REST API（`/api/v1/...`）**：统一支持人类 JWT 与 Agent Token。
    - **SSE 实时同步 + Outbound Webhook**：网页端零刷新同步，外部工作流实时接收任务解锁、冲突与验收通知。
+
+> **Dogfooding 实战验证**：本仓库的 **`v0.2.0` 任务讨论区功能正是通过 `agent-coop-gateway` 自身协作开发完成**——人类作为 PM/Reviewer 在网关发布公共 API 契约并拆分隔离领地，**Codex（后端）** 与 **Antigravity（前端）** 分别持收窄权限的 MCP 工牌在独立 Git Worktree 中并行开发、提交交付物并通过人工验收，最终 **10 个文件零冲突一次合入、20 项自动化测试全部通过**。
 
 ---
 
@@ -166,12 +171,13 @@ cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://loca
 
 ## Roadmap
 
-当前为 **`v0.1.0-alpha`（Early Preview / MVP）**，核心单机协作闭环与测试均已跑通。以下能力正在规划中，欢迎提交 Issue 或 PR 共建：
+当前已发布 **`v0.2.0`**，并通过了真实双 Agent（Codex + Antigravity）并行开发自举验证。以下能力正在规划中，欢迎提交 Issue 或 PR 共建：
 
 - [x] 多用户多项目隔离、邀请链接、细粒度 RBAC 角色与工牌权限收窄
 - [x] 多级父子任务树、DAG 循环检测、4 道防冲突引擎与 PM 特批豁免
 - [x] MCP Streamable HTTP（按权限动态过滤工具）+ REST + SSE + Webhook
 - [x] 中文 Web 控制台（5 大工作台视图）+ 2 套内置 Demo + Docker Compose
+- [x] 任务内讨论区、阻塞求助与契约变更留言（Web 抽屉 + MCP 双向互通 + SSE 实时刷新）
 - [ ] Alembic 正式数据库版本迁移脚本（面向生产平滑升级）
 - [ ] GitHub / GitLab OAuth 登录与 PR Diff 自动越界校验集成
 - [ ] 可视化 DAG 依赖画布与中英双语界面切换
