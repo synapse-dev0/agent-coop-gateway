@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-coop-cli"
-version = "0.10.0"
+version = "1.0.0"
 description = "Local worktrees and verified submissions for Agent Coop Gateway"
 requires-python = ">=3.12"
 dependencies = []
