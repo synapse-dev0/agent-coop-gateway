@@ -21,14 +21,14 @@ import {
 import TaskCommentsDrawer from "@/components/TaskCommentsDrawer";
 import TaskDagCanvas from "@/components/TaskDagCanvas";
 import { ApiError, apiFetch } from "@/lib/api";
-import {
-  STATUS_META,
-  type AcceptanceCriterion,
-  type ConflictCheckResult,
-  type ConflictDetail,
-  type Member,
-  type Project,
-  type TaskItem,
+import { useI18n } from "@/lib/i18n";
+import type {
+  AcceptanceCriterion,
+  ConflictCheckResult,
+  ConflictDetail,
+  Member,
+  Project,
+  TaskItem,
 } from "@/lib/types";
 
 interface Props {
@@ -40,6 +40,8 @@ interface Props {
 }
 
 export default function TasksTab({ project, tasks, members, onRefresh, refreshTick = 0 }: Props) {
+  const { t, getStatusMeta } = useI18n();
+
   const canDraft = project.my_permissions.includes("task:draft") || project.my_permissions.includes("task:manage");
   const canManage = project.my_permissions.includes("task:manage");
   const canPublish = project.my_permissions.includes("task:publish");
@@ -48,7 +50,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
   const canRelease = project.my_permissions.includes("task:release_lease");
 
   const memberMap = new Map(members.map((m) => [m.user_id, m.display_name]));
-  const taskMap = new Map(tasks.map((t) => [t.id, t]));
+  const taskMap = new Map(tasks.map((tItem) => [tItem.id, tItem]));
 
   const [conflictBanner, setConflictBanner] = useState<ConflictDetail[]>([]);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
@@ -62,7 +64,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
   const [priority, setPriority] = useState<"low" | "medium" | "high" | "urgent">("medium");
   const [scopesText, setScopesText] = useState("");
   const [readScopesText, setReadScopesText] = useState("");
-  const [criteriaText, setCriteriaText] = useState("单元测试通过\n代码/成果符合项目总目标与契约");
+  const [criteriaText, setCriteriaText] = useState(() => t("tasks.defaultCriteriaCreate"));
   const [selectedDepIds, setSelectedDepIds] = useState<string[]>([]);
 
   // Dependency Edit Modal
@@ -86,11 +88,11 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
     setCreateModalParent(parent ?? "root");
     setTitle("");
     setDescription("");
-    setGoalAlignment(parent ? `承接父任务「${parent.title}」` : "");
+    setGoalAlignment(parent ? t("tasks.defaultGoalAlignment", { title: parent.title }) : "");
     setPriority("medium");
     setScopesText(parent ? parent.exclusive_scopes.join(", ") : "");
     setReadScopesText("");
-    setCriteriaText("核心验收条件已满足");
+    setCriteriaText(t("tasks.defaultCriteriaOpen"));
     setSelectedDepIds([]);
     setFeedback(null);
   }
@@ -118,10 +120,10 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
       );
       setConflictBanner(res.conflicts);
       if (!res.has_conflicts) {
-        setFeedback({ type: "ok", msg: "全局冲突体检通过：所有任务无循环依赖、无父子越界、无并行领地重叠！" });
+        setFeedback({ type: "ok", msg: t("tasks.conflictCheckOk") });
       }
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "体检失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.conflictCheckFailed") });
     }
   }
 
@@ -143,7 +145,10 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
       .filter(Boolean)
       .map((desc, idx) => ({
         id: `ac_${idx + 1}`,
-        type: desc.includes("测试") || desc.includes("日志") ? "automated_evidence" : "review_checklist",
+        type:
+          desc.includes("测试") || desc.includes("日志") || /\b(test|tests|log|logs|build|ci)\b/i.test(desc)
+            ? "automated_evidence"
+            : "review_checklist",
         description: desc,
         required: true,
       }));
@@ -164,10 +169,10 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
         }),
       });
       setCreateModalParent(null);
-      setFeedback({ type: "ok", msg: `已创建任务「${title}」（草稿状态），检查无冲突后点击发布即可生效。` });
+      setFeedback({ type: "ok", msg: t("tasks.createdDraft", { title }) });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "创建失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.createFailed") });
     }
   }
 
@@ -181,17 +186,20 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
       setFeedback({
         type: "ok",
         msg: updated.pending_human_publish
-          ? `任务「${task.title}」已提交发布申请，等待人类在网页端最终确认。`
-          : `任务「${task.title}」已通过冲突体检并发布（状态：${STATUS_META[updated.status]?.label || updated.status}）。`,
+          ? t("tasks.publishedPendingHuman", { title: task.title })
+          : t("tasks.publishedOk", {
+              title: task.title,
+              status: getStatusMeta(updated.status).label,
+            }),
       });
       await onRefresh();
     } catch (err) {
       if (err instanceof ApiError && err.detail && typeof err.detail === "object" && "conflicts" in err.detail) {
         const detail = err.detail as { message?: string; conflicts: ConflictDetail[] };
         setConflictBanner(detail.conflicts || []);
-        setFeedback({ type: "err", msg: detail.message || "发布被防冲突引擎硬拦截" });
+        setFeedback({ type: "err", msg: detail.message || t("tasks.publishBlocked") });
       } else {
-        setFeedback({ type: "err", msg: err instanceof Error ? err.message : "发布失败" });
+        setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.publishFailed") });
       }
     }
   }
@@ -200,10 +208,10 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
     setFeedback(null);
     try {
       await apiFetch(`/api/v1/projects/${project.id}/tasks/${task.id}/claim`, { method: "POST" });
-      setFeedback({ type: "ok", msg: `已认领任务「${task.title}」并锁定其领地范围。` });
+      setFeedback({ type: "ok", msg: t("tasks.claimedOk", { title: task.title }) });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "认领失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.claimFailed") });
     }
   }
 
@@ -212,12 +220,12 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
     try {
       await apiFetch(`/api/v1/projects/${project.id}/tasks/${task.id}/lease/release`, {
         method: "POST",
-        body: JSON.stringify({ reason: "在 Web 控制台主动/强制释放锁" }),
+        body: JSON.stringify({ reason: t("tasks.releaseReason") }),
       });
-      setFeedback({ type: "ok", msg: `已释放任务「${task.title}」的占用锁，现可重新认领。` });
+      setFeedback({ type: "ok", msg: t("tasks.releasedOk", { title: task.title }) });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "释放锁失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.releaseFailed") });
     }
   }
 
@@ -231,10 +239,10 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
         body: JSON.stringify({ depends_on_task_ids: depEditIds }),
       });
       setDepEditTask(null);
-      setFeedback({ type: "ok", msg: "任务先后依赖已更新" });
+      setFeedback({ type: "ok", msg: t("tasks.depsUpdated") });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "更新依赖失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.depsUpdateFailed") });
     }
   }
 
@@ -250,7 +258,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
       );
       setSubAttachments((prev) => [...prev, meta]);
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "附件上传失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.uploadFailed") });
     }
   }
 
@@ -281,23 +289,23 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
       if (res.status === "scope_blocked") {
         setFeedback({
           type: "err",
-          msg: `交付物因越界改动被拦截（越界：${res.out_of_bounds_scopes.join(", ")}）！请回退越界文件或前往「验收工作台」由 PM 特批豁免。`,
+          msg: t("tasks.submitScopeBlocked", { scopes: res.out_of_bounds_scopes.join(", ") }),
         });
       } else {
-        setFeedback({ type: "ok", msg: `任务「${submitTask.title}」已提交交付物，进入待验收队列！` });
+        setFeedback({ type: "ok", msg: t("tasks.submitOk", { title: submitTask.title }) });
       }
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "提交失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.submitFailed") });
     }
   }
 
   // Build recursive tree rows
-  const roots = tasks.filter((t) => !t.parent_id || !taskMap.has(t.parent_id));
+  const roots = tasks.filter((tItem) => !tItem.parent_id || !taskMap.has(tItem.parent_id));
 
   function renderTaskNode(task: TaskItem, depth: number): React.ReactNode {
-    const children = tasks.filter((t) => t.parent_id === task.id);
-    const meta = STATUS_META[task.status] || { label: task.status, color: "bg-slate-100 text-slate-700" };
+    const children = tasks.filter((tItem) => tItem.parent_id === task.id);
+    const meta = getStatusMeta(task.status);
 
     return (
       <div key={task.id} className={depth > 0 ? "ml-6 pl-4 border-l-2 border-slate-200 mt-2.5" : "mt-3"}>
@@ -310,17 +318,17 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 </span>
                 {!task.is_leaf && (
                   <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">
-                    父任务（含 {children.length} 个子任务）
+                    {t("tasks.parentBadge", { count: children.length })}
                   </span>
                 )}
                 {task.pending_human_publish && (
                   <span className="px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 font-medium">
-                    等待人类终审发布
+                    {t("tasks.pendingHumanPublish")}
                   </span>
                 )}
                 {task.is_lease_expired && (
                   <span className="px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-700 font-medium">
-                    锁已超时停滞
+                    {t("tasks.leaseExpired")}
                   </span>
                 )}
                 <h3 className="font-bold text-slate-900 text-sm">{task.title}</h3>
@@ -328,16 +336,17 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
 
               {task.goal_alignment && (
                 <div className="text-xs text-indigo-700 bg-indigo-50/70 inline-block px-2 py-0.5 rounded">
-                  目标对齐：{task.goal_alignment}
+                  {t("tasks.goalAlignmentPrefix")}
+                  {task.goal_alignment}
                 </div>
               )}
               {task.description && <p className="text-xs text-slate-600">{task.description}</p>}
 
               <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                 {task.exclusive_scopes.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-slate-600">
+                  <span className="inline-flex items-center gap-1 text-slate-600 flex-wrap">
                     <Lock className="w-3 h-3 text-amber-600" />
-                    独占领地：
+                    {t("tasks.exclusiveScopesPrefix")}
                     {task.exclusive_scopes.map((s) => (
                       <code key={s} className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900">
                         {s}
@@ -346,9 +355,9 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                   </span>
                 )}
                 {task.depends_on_task_ids.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-slate-600">
+                  <span className="inline-flex items-center gap-1 text-slate-600 flex-wrap">
                     <Link2 className="w-3 h-3 text-sky-600" />
-                    前置依赖：
+                    {t("tasks.dependsOnPrefix")}
                     {task.depends_on_task_ids.map((did) => (
                       <span key={did} className="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-800">
                         {taskMap.get(did)?.title || did.slice(0, 6)}
@@ -358,14 +367,16 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 )}
                 {task.claimed_by_user_id && (
                   <span className="text-indigo-700 font-medium">
-                    当前执行：{memberMap.get(task.claimed_by_user_id) || "成员"}
+                    {t("tasks.currentAssignee", {
+                      name: memberMap.get(task.claimed_by_user_id) || t("common.member"),
+                    })}
                   </span>
                 )}
               </div>
 
               {task.acceptance_criteria.length > 0 && (
                 <div className="text-xs text-slate-500 pt-1">
-                  验收标准（{task.acceptance_criteria.length} 项）：
+                  {t("tasks.acceptanceSummary", { count: task.acceptance_criteria.length })}
                   {task.acceptance_criteria.map((c) => c.description).join(" · ")}
                 </div>
               )}
@@ -376,19 +387,19 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               <button
                 onClick={() => setDiscussionTaskId(task.id)}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 font-medium hover:bg-indigo-100 transition"
-                title="查看与发表任务讨论、阻塞求助或契约变更留言"
+                title={t("tasks.discussionTooltip")}
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                讨论
+                {t("tasks.discussion")}
               </button>
               {canManage && task.status !== "done" && (
                 <button
                   onClick={() => openCreateModal(task)}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
-                  title="拆解子任务"
+                  title={t("tasks.splitSubtaskTooltip")}
                 >
                   <Split className="w-3.5 h-3.5" />
-                  拆子任务
+                  {t("tasks.splitSubtask")}
                 </button>
               )}
               {canManage && task.status !== "done" && (
@@ -397,7 +408,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   <GitBranch className="w-3.5 h-3.5" />
-                  排依赖
+                  {t("tasks.editDeps")}
                 </button>
               )}
               {canPublish && task.status === "draft" && (
@@ -406,7 +417,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
                 >
                   <Play className="w-3.5 h-3.5" />
-                  {task.pending_human_publish ? "人类确认发布" : "发布"}
+                  {task.pending_human_publish ? t("tasks.confirmHumanPublish") : t("tasks.publish")}
                 </button>
               )}
               {canClaim && task.is_leaf && (task.status === "ready" || task.status === "rejected") && (
@@ -415,7 +426,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-sky-600 text-white font-medium hover:bg-sky-700"
                 >
                   <Lock className="w-3.5 h-3.5" />
-                  认领上锁
+                  {t("tasks.claimLock")}
                 </button>
               )}
               {canSubmit && task.is_leaf && task.status === "in_progress" && (
@@ -424,7 +435,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  交作业
+                  {t("tasks.submitWork")}
                 </button>
               )}
               {task.status === "in_progress" && (canRelease || task.claimed_by_user_id) && (
@@ -433,7 +444,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 text-amber-800 hover:bg-amber-50"
                 >
                   <Unlock className="w-3.5 h-3.5" />
-                  解锁
+                  {t("tasks.unlock")}
                 </button>
               )}
             </div>
@@ -448,10 +459,8 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">多级父子任务树与防冲突编排</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            每个任务明确服务总目标、划定独占领地（Scope）和验收清单；并行领地重叠会被自动拦截。
-          </p>
+          <h2 className="text-base font-bold text-slate-900">{t("tasks.headerTitle")}</h2>
+          <p className="text-xs text-slate-500 mt-0.5">{t("tasks.headerDesc")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5">
@@ -465,7 +474,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               }`}
             >
               <ListTree className="w-3.5 h-3.5" />
-              树形列表
+              {t("tasks.viewTree")}
             </button>
             <button
               type="button"
@@ -477,7 +486,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               }`}
             >
               <Network className="w-3.5 h-3.5" />
-              DAG 依赖画布
+              {t("tasks.viewDag")}
             </button>
           </div>
           <button
@@ -485,7 +494,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
           >
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            一键冲突体检
+            {t("tasks.conflictCheckBtn")}
           </button>
           {canDraft && (
             <button
@@ -493,7 +502,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
             >
               <Plus className="w-4 h-4" />
-              新建顶层任务
+              {t("tasks.newTopTaskBtn")}
             </button>
           )}
         </div>
@@ -515,7 +524,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
         <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 space-y-2">
           <div className="text-sm font-bold text-rose-800 flex items-center gap-1.5">
             <AlertTriangle className="w-4 h-4" />
-            检测到 {conflictBanner.length} 处冲突（需解决后才可并行发布）
+            {t("tasks.conflictBannerTitle", { count: conflictBanner.length })}
           </div>
           {conflictBanner.map((c, idx) => (
             <div key={idx} className="text-xs text-rose-900 bg-white/80 rounded-lg p-2.5 border border-rose-100">
@@ -535,13 +544,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
           onClaim={handleClaim}
           onReleaseLease={handleReleaseLease}
           onOpenDependencies={openDepEditModal}
-          onOpenDiscussion={(t) => setDiscussionTaskId(t.id)}
+          onOpenDiscussion={(tItem) => setDiscussionTaskId(tItem.id)}
           onOpenSubmit={openSubmitModal}
-          onOpenCreateSubtask={(t) => openCreateModal(t)}
+          onOpenCreateSubtask={(tItem) => openCreateModal(tItem)}
         />
       ) : roots.length === 0 ? (
         <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center text-sm text-slate-500">
-          还没有拆解任何任务。你可以在这里手动新建，或者直接把 PM 的 Agent 接入进来，让 Agent 帮你把项目总目标拆成任务树！
+          {t("tasks.emptyState")}
         </div>
       ) : (
         <div>{roots.map((r) => renderTaskNode(r, 0))}</div>
@@ -556,33 +565,33 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
           >
             <h3 className="text-base font-bold text-slate-900">
               {createModalParent === "root"
-                ? "新建顶层任务"
-                : `为「${createModalParent.title}」拆解子任务`}
+                ? t("tasks.createModalRootTitle")
+                : t("tasks.createModalSubtaskTitle", { title: createModalParent.title })}
             </h3>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">任务名称 *</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldTitle")}</label>
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="例如：实现用户登录后端接口"
+                placeholder={t("tasks.fieldTitlePlaceholder")}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                目标对齐（本任务如何服务项目总目标）*
+                {t("tasks.fieldGoalAlignment")}
               </label>
               <input
                 required={createModalParent === "root"}
                 value={goalAlignment}
                 onChange={(e) => setGoalAlignment(e.target.value)}
-                placeholder="例如：为线上书店提供安全的用户身份认证入口"
+                placeholder={t("tasks.fieldGoalAlignmentPlaceholder")}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">详细任务说明</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldDesc")}</label>
               <textarea
                 rows={2}
                 value={description}
@@ -592,45 +601,39 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  独占领地 Scope（逗号分隔，防冲突核心）
-                </label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldScopes")}</label>
                 <input
                   value={scopesText}
                   onChange={(e) => setScopesText(e.target.value)}
-                  placeholder="backend/auth/**, doc:chapter-2"
+                  placeholder={t("tasks.fieldScopesPlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">优先级</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldPriority")}</label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as "low" | "medium" | "high" | "urgent")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
                 >
-                  <option value="low">低 (Low)</option>
-                  <option value="medium">中 (Medium)</option>
-                  <option value="high">高 (High)</option>
-                  <option value="urgent">紧急 (Urgent)</option>
+                  <option value="low">{t("tasks.priorityLow")}</option>
+                  <option value="medium">{t("tasks.priorityMedium")}</option>
+                  <option value="high">{t("tasks.priorityHigh")}</option>
+                  <option value="urgent">{t("tasks.priorityUrgent")}</option>
                 </select>
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                只读参考范围（可选，逗号分隔）
-              </label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldReadScopes")}</label>
               <input
                 value={readScopesText}
                 onChange={(e) => setReadScopesText(e.target.value)}
-                placeholder="docs/api-contract.md"
+                placeholder={t("tasks.fieldReadScopesPlaceholder")}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                结构化验收标准（每行一条，均为必过项）
-              </label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldCriteria")}</label>
               <textarea
                 rows={3}
                 value={criteriaText}
@@ -640,22 +643,22 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
             </div>
             {tasks.length > 0 && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">前置依赖任务（可选）</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldDeps")}</label>
                 <div className="max-h-28 overflow-y-auto rounded-lg border border-slate-200 p-2 space-y-1 text-xs">
                   {tasks
-                    .filter((t) => createModalParent === "root" || t.id !== createModalParent.id)
-                    .map((t) => (
-                      <label key={t.id} className="flex items-center gap-2 cursor-pointer">
+                    .filter((tItem) => createModalParent === "root" || tItem.id !== createModalParent.id)
+                    .map((tItem) => (
+                      <label key={tItem.id} className="flex items-center gap-2 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={selectedDepIds.includes(t.id)}
+                          checked={selectedDepIds.includes(tItem.id)}
                           onChange={(e) =>
                             setSelectedDepIds((prev) =>
-                              e.target.checked ? [...prev, t.id] : prev.filter((id) => id !== t.id)
+                              e.target.checked ? [...prev, tItem.id] : prev.filter((id) => id !== tItem.id)
                             )
                           }
                         />
-                        <span>{t.title}</span>
+                        <span>{tItem.title}</span>
                       </label>
                     ))}
                 </div>
@@ -668,13 +671,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 onClick={() => setCreateModalParent(null)}
                 className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600"
               >
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 text-sm rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
               >
-                创建草稿
+                {t("tasks.createDraftBtn")}
               </button>
             </div>
           </form>
@@ -685,23 +688,25 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
       {depEditTask && (
         <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
           <form onSubmit={handleSaveDeps} className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-base font-bold text-slate-900">编排前置依赖：{depEditTask.title}</h3>
-            <p className="text-xs text-slate-500">勾选必须在本任务之前验收完成的任务（自动禁止循环依赖）：</p>
+            <h3 className="text-base font-bold text-slate-900">
+              {t("tasks.depModalTitle", { title: depEditTask.title })}
+            </h3>
+            <p className="text-xs text-slate-500">{t("tasks.depModalDesc")}</p>
             <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 p-3 space-y-2 text-sm">
               {tasks
-                .filter((t) => t.id !== depEditTask.id)
-                .map((t) => (
-                  <label key={t.id} className="flex items-center gap-2 cursor-pointer">
+                .filter((tItem) => tItem.id !== depEditTask.id)
+                .map((tItem) => (
+                  <label key={tItem.id} className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={depEditIds.includes(t.id)}
+                      checked={depEditIds.includes(tItem.id)}
                       onChange={(e) =>
                         setDepEditIds((prev) =>
-                          e.target.checked ? [...prev, t.id] : prev.filter((id) => id !== t.id)
+                          e.target.checked ? [...prev, tItem.id] : prev.filter((id) => id !== tItem.id)
                         )
                       }
                     />
-                    <span className="text-slate-800">{t.title}</span>
+                    <span className="text-slate-800">{tItem.title}</span>
                   </label>
                 ))}
             </div>
@@ -711,13 +716,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 onClick={() => setDepEditTask(null)}
                 className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600"
               >
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 text-sm rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
               >
-                保存依赖
+                {t("tasks.depModalSave")}
               </button>
             </div>
           </form>
@@ -731,29 +736,35 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
             onSubmit={handleSubmitDeliverable}
             className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 space-y-4 my-8"
           >
-            <h3 className="text-base font-bold text-slate-900">提交任务交付物：{submitTask.title}</h3>
+            <h3 className="text-base font-bold text-slate-900">
+              {t("tasks.submitModalTitle", { title: submitTask.title })}
+            </h3>
             <div className="text-xs bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-amber-900">
-              本任务允许修改的领地：
-              <span className="font-mono font-semibold">{submitTask.exclusive_scopes.join(", ") || "未限定"}</span>
+              {t("tasks.submitAllowedScopes")}
+              <span className="font-mono font-semibold">
+                {submitTask.exclusive_scopes.join(", ") || t("tasks.submitUnrestricted")}
+              </span>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">交付摘要 *</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                {t("tasks.submitSummaryLabel")}
+              </label>
               <input
                 required
                 value={subSummary}
                 onChange={(e) => setSubSummary(e.target.value)}
-                placeholder="例如：完成登录接口并通过 12 项单元测试"
+                placeholder={t("tasks.submitSummaryPlaceholder")}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                实际改动清单（逗号分隔，网关将自动做越界检测）
+                {t("tasks.submitChangedLabel")}
               </label>
               <input
                 value={subChangedScopes}
                 onChange={(e) => setSubChangedScopes(e.target.value)}
-                placeholder="backend/auth/login.py, backend/auth/test_login.py"
+                placeholder={t("tasks.submitChangedPlaceholder")}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
               />
             </div>
@@ -761,32 +772,32 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               <input
                 value={subBranch}
                 onChange={(e) => setSubBranch(e.target.value)}
-                placeholder="Git 分支名（可选）"
+                placeholder={t("tasks.submitBranchPlaceholder")}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
               />
               <input
                 value={subPrUrl}
                 onChange={(e) => setSubPrUrl(e.target.value)}
-                placeholder="PR / 外部成果链接（可选）"
+                placeholder={t("tasks.submitPrPlaceholder")}
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Markdown 交付说明 / 文档正文（非纯代码任务可直接贴在这里）
+                {t("tasks.submitMarkdownLabel")}
               </label>
               <textarea
                 rows={4}
                 value={subMarkdown}
                 onChange={(e) => setSubMarkdown(e.target.value)}
-                placeholder="填写测试结果、接口说明或调研报告内容..."
+                placeholder={t("tasks.submitMarkdownPlaceholder")}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
               />
             </div>
             <div>
               <label className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 cursor-pointer hover:underline">
                 <Upload className="w-4 h-4" />
-                <span>上传交付附件（最大 10MB）</span>
+                <span>{t("tasks.submitUpload")}</span>
                 <input type="file" onChange={handleUploadAttachment} className="hidden" />
               </label>
               {subAttachments.length > 0 && (
@@ -805,13 +816,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 onClick={() => setSubmitTask(null)}
                 className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600"
               >
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 text-sm rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700"
               >
-                提交并触发越界检查
+                {t("tasks.submitBtn")}
               </button>
             </div>
           </form>

@@ -24,14 +24,14 @@ import {
 } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
-import {
-  STATUS_META,
-  type Member,
-  type Project,
-  type TaskDagEdge,
-  type TaskDagNode,
-  type TaskDagOut,
-  type TaskItem,
+import { useI18n } from "@/lib/i18n";
+import type {
+  Member,
+  Project,
+  TaskDagEdge,
+  TaskDagNode,
+  TaskDagOut,
+  TaskItem,
 } from "@/lib/types";
 
 interface Props {
@@ -72,11 +72,11 @@ const PAD_Y = 56;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2.0;
 
-const PRIORITY_LABELS: Record<string, { label: string; className: string }> = {
-  low: { label: "低优先级", className: "bg-slate-100 text-slate-600 border-slate-200" },
-  medium: { label: "中优先级", className: "bg-sky-50 text-sky-700 border-sky-200" },
-  high: { label: "高优先级", className: "bg-amber-50 text-amber-800 border-amber-200" },
-  urgent: { label: "紧急", className: "bg-rose-50 text-rose-700 border-rose-200" },
+const PRIORITY_CLASSES: Record<string, string> = {
+  low: "bg-slate-100 text-slate-600 border-slate-200",
+  medium: "bg-sky-50 text-sky-700 border-sky-200",
+  high: "bg-amber-50 text-amber-800 border-amber-200",
+  urgent: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 const SVG_STATUS_STYLE: Record<
@@ -98,6 +98,14 @@ function clamp(val: number, min: number, max: number): number {
 
 function charVisualUnits(ch: string): number {
   return ch.charCodeAt(0) > 255 ? 1.85 : 1;
+}
+
+function measureUnits(text: string): number {
+  let acc = 0;
+  for (const ch of text) {
+    acc += charVisualUnits(ch);
+  }
+  return acc;
 }
 
 function truncateUnits(text: string, maxUnits: number): string {
@@ -228,6 +236,8 @@ export default function TaskDagCanvas({
   onOpenSubmit,
   onOpenCreateSubtask,
 }: Props) {
+  const { locale, t, getStatusMeta } = useI18n();
+
   const canManage = project.my_permissions.includes("task:manage");
   const canPublish = project.my_permissions.includes("task:publish");
   const canClaim = project.my_permissions.includes("task:claim");
@@ -284,13 +294,13 @@ export default function TaskDagCanvas({
         setErrorMsg(null);
         hasLoadedRef.current = true;
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : "加载 DAG 拓扑图谱失败");
+        setErrorMsg(err instanceof Error ? err.message : t("dag.loadFailed"));
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [project.id, includeDrafts]
+    [project.id, includeDrafts, t]
   );
 
   useEffect(() => {
@@ -333,7 +343,7 @@ export default function TaskDagCanvas({
     };
   }, [loading, dag?.nodes.length]);
 
-  const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const taskMap = useMemo(() => new Map(tasks.map((tItem) => [tItem.id, tItem])), [tasks]);
   const memberMap = useMemo(() => new Map(members.map((m) => [m.user_id, m.display_name])), [members]);
 
   const positionedNodes = useMemo<PositionedNode[]>(() => {
@@ -394,6 +404,16 @@ export default function TaskDagCanvas({
         (e.source === selectedNode.id || e.target === selectedNode.id)
     );
   }, [selectedNode, dag]);
+
+  function getPriorityMeta(priority: string): { label: string; className: string } | null {
+    const className = PRIORITY_CLASSES[priority];
+    if (!className) return null;
+    if (priority === "low") return { label: t("dag.priorityLow"), className };
+    if (priority === "medium") return { label: t("dag.priorityMedium"), className };
+    if (priority === "high") return { label: t("dag.priorityHigh"), className };
+    if (priority === "urgent") return { label: t("dag.priorityUrgent"), className };
+    return null;
+  }
 
   function handleZoomBy(delta: number) {
     const el = viewportRef.current;
@@ -456,12 +476,15 @@ export default function TaskDagCanvas({
   }
 
   const selectedFullTask = selectedNode ? taskMap.get(selectedNode.id) ?? null : null;
-  const selectedStatusMeta = selectedNode
-    ? STATUS_META[selectedNode.status] || {
-        label: selectedNode.status,
-        color: "bg-slate-100 text-slate-700 border-slate-200",
-      }
-    : null;
+  const selectedStatusMeta = selectedNode ? getStatusMeta(selectedNode.status) : null;
+  const selectedPriorityMeta = selectedNode ? getPriorityMeta(selectedNode.priority) : null;
+
+  const parentBadgeLabel = t("dag.parentBadge");
+  const conflictBadgeLabel = t("dag.conflictBadge");
+  const criticalBadgeLabel = t("dag.criticalBadge");
+  const parentPillW = locale === "en" ? 48 : 44;
+  const conflictPillW = locale === "en" ? 54 : 44;
+  const criticalPillW = locale === "en" ? 54 : 52;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -476,7 +499,7 @@ export default function TaskDagCanvas({
                 onClick={() => handleZoomBy(-0.15)}
                 disabled={zoom <= MIN_ZOOM}
                 className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 transition"
-                title="缩小视图"
+                title={t("dag.zoomOutTooltip")}
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
@@ -488,7 +511,7 @@ export default function TaskDagCanvas({
                 onClick={() => handleZoomBy(0.15)}
                 disabled={zoom >= MAX_ZOOM}
                 className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 transition"
-                title="放大视图"
+                title={t("dag.zoomInTooltip")}
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -498,10 +521,10 @@ export default function TaskDagCanvas({
               type="button"
               onClick={handleResetView}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition"
-              title="重置平移与缩放"
+              title={t("dag.resetViewTooltip")}
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              重置视图
+              {t("dag.resetView")}
             </button>
 
             <button
@@ -509,10 +532,10 @@ export default function TaskDagCanvas({
               onClick={() => void fetchDag(true)}
               disabled={refreshing || loading}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition"
-              title="刷新 DAG 图谱"
+              title={t("dag.refreshTooltip")}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              刷新
+              {t("common.refresh")}
             </button>
           </div>
 
@@ -528,7 +551,7 @@ export default function TaskDagCanvas({
               }`}
             >
               {includeDrafts ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-              显示草稿
+              {t("dag.showDrafts")}
             </button>
 
             <button
@@ -541,7 +564,7 @@ export default function TaskDagCanvas({
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              父子层级线
+              {t("dag.hierarchyLines")}
             </button>
 
             <button
@@ -554,7 +577,7 @@ export default function TaskDagCanvas({
               }`}
             >
               <Route className="w-3.5 h-3.5" />
-              高亮关键路径
+              {t("dag.criticalPathBtn")}
             </button>
           </div>
         </div>
@@ -564,33 +587,36 @@ export default function TaskDagCanvas({
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block w-5 h-0.5 bg-emerald-500 rounded" />
-              <span>依赖已满足</span>
+              <span>{t("dag.legendSatisfied")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block w-5 h-0.5 bg-indigo-500 rounded" />
-              <span>等待前置完成</span>
+              <span>{t("dag.legendPending")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block w-5 border-t-2 border-dashed border-rose-600" />
-              <span className="text-rose-700 font-medium">领地/依赖冲突</span>
+              <span className="text-rose-700 font-medium">{t("dag.legendConflict")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block w-5 border-t-2 border-dashed border-slate-400" />
-              <span>父子层级</span>
+              <span>{t("dag.legendHierarchy")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block w-3 h-3 rounded border-2 border-amber-500 bg-amber-50" />
-              <span>关键路径</span>
+              <span>{t("dag.legendCritical")}</span>
             </span>
           </div>
 
           {dag && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-medium">
-                节点 {dag.summary.total_nodes}（叶子 {dag.summary.leaf_nodes}）
+                {t("dag.summaryNodes", {
+                  total: dag.summary.total_nodes,
+                  leaf: dag.summary.leaf_nodes,
+                })}
               </span>
               <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-medium">
-                依赖边 {dag.summary.dependency_edges}
+                {t("dag.summaryDeps", { count: dag.summary.dependency_edges })}
               </span>
               <span
                 className={`px-2 py-0.5 rounded-full border font-medium ${
@@ -599,12 +625,12 @@ export default function TaskDagCanvas({
                     : "bg-emerald-50 border-emerald-200 text-emerald-700"
                 }`}
               >
-                冲突边 {dag.summary.conflict_edges}
+                {t("dag.summaryConflicts", { count: dag.summary.conflict_edges })}
               </span>
               {dag.summary.has_cycle && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white font-medium">
                   <AlertTriangle className="w-3 h-3" />
-                  检测到循环依赖
+                  {t("dag.cycleDetected")}
                 </span>
               )}
             </div>
@@ -620,7 +646,7 @@ export default function TaskDagCanvas({
             onClick={() => void fetchDag(false)}
             className="font-medium underline hover:text-rose-900"
           >
-            重试
+            {t("common.retry")}
           </button>
         </div>
       )}
@@ -645,15 +671,13 @@ export default function TaskDagCanvas({
         >
           {loading && !dag ? (
             <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">
-              正在计算任务拓扑与依赖图谱...
+              {t("dag.loading")}
             </div>
           ) : positionedNodes.length === 0 ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
-              <p className="text-sm font-medium text-slate-700">暂无可展示的 DAG 任务节点</p>
+              <p className="text-sm font-medium text-slate-700">{t("dag.emptyTitle")}</p>
               <p className="text-xs text-slate-500 mt-1">
-                {includeDrafts
-                  ? "请先新建或拆解任务，图谱将按前置依赖自动分层渲染。"
-                  : "当前已隐藏草稿任务，开启「显示草稿」或发布任务后即可查看。"}
+                {includeDrafts ? t("dag.emptyWithDrafts") : t("dag.emptyNoDrafts")}
               </p>
             </div>
           ) : (
@@ -728,7 +752,7 @@ export default function TaskDagCanvas({
                       fontWeight={600}
                       fill="#64748b"
                     >
-                      拓扑层级 L{col.layer}
+                      {t("dag.layerHeader", { layer: col.layer })}
                     </text>
                   </g>
                 ))}
@@ -784,7 +808,7 @@ export default function TaskDagCanvas({
 
                   const conflictLabel =
                     edge.edge_type === "conflict"
-                      ? truncateUnits(edge.label || "领地冲突", 24)
+                      ? truncateUnits(edge.label || t("dag.conflictDefaultLabel"), 24)
                       : "";
                   const pillWidth = Math.max(76, Math.min(200, conflictLabel.length * 7.5 + 18));
 
@@ -801,7 +825,11 @@ export default function TaskDagCanvas({
                       />
                       {edge.edge_type === "conflict" && (
                         <g transform={`translate(${labelPoint.x}, ${labelPoint.y})`}>
-                          <title>{edge.label ? `重叠领地：${edge.label}` : "任务冲突"}</title>
+                          <title>
+                            {edge.label
+                              ? t("dag.conflictTitle", { label: edge.label })
+                              : t("dag.conflictTaskTitle")}
+                          </title>
                           <rect
                             x={-pillWidth / 2}
                             y={-11}
@@ -830,20 +858,20 @@ export default function TaskDagCanvas({
 
                 {/* Task Nodes */}
                 {positionedNodes.map((node) => {
-                  const statusMeta = STATUS_META[node.status] || {
-                    label: node.status,
-                    color: "",
-                  };
+                  const statusMeta = getStatusMeta(node.status);
                   const style = SVG_STATUS_STYLE[node.status] || SVG_STATUS_STYLE.draft;
                   const isSelected = selectedNodeId === node.id;
                   const isCritical = highlightCriticalPath && node.is_critical_path;
                   const dimmed = highlightCriticalPath && !node.is_critical_path && !isSelected;
 
+                  const statusPillW = Math.max(58, Math.round(measureUnits(statusMeta.label) * 6.5 + 18));
+                  const parentPillX = 14 + statusPillW + 6;
+
                   const [titleLine1, titleLine2] = wrapTitleLines(node.title, 25);
                   const scopePreview =
                     node.exclusive_scopes.length > 0
                       ? truncateUnits(node.exclusive_scopes.join(", "), 24)
-                      : "未限定领地";
+                      : t("dag.unrestrictedScope");
                   const assigneeName =
                     node.claimed_by_user_name ||
                     (node.claimed_by_user_id ? memberMap.get(node.claimed_by_user_id) : null) ||
@@ -904,7 +932,7 @@ export default function TaskDagCanvas({
                       <rect
                         x={14}
                         y={11}
-                        width={58}
+                        width={statusPillW}
                         height={20}
                         rx={10}
                         fill={style.pillBg}
@@ -912,7 +940,7 @@ export default function TaskDagCanvas({
                         strokeWidth={1}
                       />
                       <text
-                        x={43}
+                        x={14 + statusPillW / 2}
                         y={24.5}
                         textAnchor="middle"
                         fontSize={10.5}
@@ -924,9 +952,9 @@ export default function TaskDagCanvas({
 
                       {/* Parent / Conflict / Critical Badges */}
                       {!node.is_leaf && (
-                        <g transform="translate(78, 11)">
+                        <g transform={`translate(${parentPillX}, 11)`}>
                           <rect
-                            width={44}
+                            width={parentPillW}
                             height={20}
                             rx={10}
                             fill="#f1f5f9"
@@ -934,22 +962,22 @@ export default function TaskDagCanvas({
                             strokeWidth={1}
                           />
                           <text
-                            x={22}
+                            x={parentPillW / 2}
                             y={13.5}
                             textAnchor="middle"
                             fontSize={10}
                             fontWeight={600}
                             fill="#475569"
                           >
-                            父任务
+                            {parentBadgeLabel}
                           </text>
                         </g>
                       )}
 
                       {node.in_conflict && (
-                        <g transform={`translate(${NODE_W - 56}, 11)`}>
+                        <g transform={`translate(${NODE_W - conflictPillW - 12}, 11)`}>
                           <rect
-                            width={44}
+                            width={conflictPillW}
                             height={20}
                             rx={10}
                             fill="#fff1f2"
@@ -957,22 +985,22 @@ export default function TaskDagCanvas({
                             strokeWidth={1}
                           />
                           <text
-                            x={22}
+                            x={conflictPillW / 2}
                             y={13.5}
                             textAnchor="middle"
                             fontSize={10}
                             fontWeight={700}
                             fill="#be123c"
                           >
-                            冲突
+                            {conflictBadgeLabel}
                           </text>
                         </g>
                       )}
 
                       {!node.in_conflict && isCritical && (
-                        <g transform={`translate(${NODE_W - 64}, 11)`}>
+                        <g transform={`translate(${NODE_W - criticalPillW - 12}, 11)`}>
                           <rect
-                            width={52}
+                            width={criticalPillW}
                             height={20}
                             rx={10}
                             fill="#fffbeb"
@@ -980,14 +1008,14 @@ export default function TaskDagCanvas({
                             strokeWidth={1}
                           />
                           <text
-                            x={26}
+                            x={criticalPillW / 2}
                             y={13.5}
                             textAnchor="middle"
                             fontSize={10}
                             fontWeight={700}
                             fill="#b45309"
                           >
-                            关键路径
+                            {criticalBadgeLabel}
                           </text>
                         </g>
                       )}
@@ -1004,7 +1032,7 @@ export default function TaskDagCanvas({
 
                       {/* Scope & Assignee Footer */}
                       <text x={14} y={88} fontSize={10.5} fill="#64748b">
-                        领地: {scopePreview}
+                        {t("dag.nodeScopePrefix", { scope: scopePreview })}
                       </text>
                       <text
                         x={14}
@@ -1013,7 +1041,9 @@ export default function TaskDagCanvas({
                         fontWeight={assigneeName ? 600 : 400}
                         fill={assigneeName ? "#4338ca" : "#94a3b8"}
                       >
-                        {assigneeName ? `执行人: ${truncateUnits(assigneeName, 16)}` : "待认领"}
+                        {assigneeName
+                          ? t("dag.nodeAssigneePrefix", { name: truncateUnits(assigneeName, 16) })
+                          : t("dag.nodeWaitingClaim")}
                       </text>
                       <text
                         x={NODE_W - 12}
@@ -1030,13 +1060,13 @@ export default function TaskDagCanvas({
               </g>
 
               {/* Hidden bounding reference marker */}
-              <title>{`DAG 画布 (${canvasWidth}x${canvasHeight})`}</title>
+              <title>{t("dag.canvasTitle", { width: canvasWidth, height: canvasHeight })}</title>
             </svg>
           )}
 
           {/* Subtle bottom-left helper hint */}
           <div className="pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-white/85 backdrop-blur-xs border border-slate-200 text-[11px] text-slate-500">
-            拖拽画布平移 · 滚轮缩放 · 点击节点查看详情与快捷操作
+            {t("dag.canvasHint")}
           </div>
         </div>
 
@@ -1051,13 +1081,11 @@ export default function TaskDagCanvas({
                   >
                     {selectedStatusMeta.label}
                   </span>
-                  {PRIORITY_LABELS[selectedNode.priority] && (
+                  {selectedPriorityMeta && (
                     <span
-                      className={`px-2 py-0.5 text-[11px] rounded-full border font-medium ${
-                        PRIORITY_LABELS[selectedNode.priority].className
-                      }`}
+                      className={`px-2 py-0.5 text-[11px] rounded-full border font-medium ${selectedPriorityMeta.className}`}
                     >
-                      {PRIORITY_LABELS[selectedNode.priority].label}
+                      {selectedPriorityMeta.label}
                     </span>
                   )}
                   <span className="px-2 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-600">
@@ -1065,7 +1093,7 @@ export default function TaskDagCanvas({
                   </span>
                   {selectedNode.is_critical_path && (
                     <span className="px-2 py-0.5 text-[11px] rounded-full bg-amber-100 text-amber-800 font-medium">
-                      关键路径
+                      {t("dag.criticalBadge")}
                     </span>
                   )}
                 </div>
@@ -1077,7 +1105,7 @@ export default function TaskDagCanvas({
                 type="button"
                 onClick={() => setSelectedNodeId(null)}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition shrink-0"
-                title="关闭详情面板"
+                title={t("dag.closeInspector")}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1087,14 +1115,14 @@ export default function TaskDagCanvas({
               {/* Task metadata */}
               {selectedFullTask?.goal_alignment && (
                 <div className="rounded-lg bg-indigo-50/70 border border-indigo-100 px-2.5 py-2 text-indigo-800">
-                  <span className="font-semibold">目标对齐：</span>
+                  <span className="font-semibold">{t("tasks.goalAlignmentPrefix")}</span>
                   {selectedFullTask.goal_alignment}
                 </div>
               )}
 
               {selectedFullTask?.description && (
                 <div className="space-y-1">
-                  <div className="font-semibold text-slate-700">任务说明</div>
+                  <div className="font-semibold text-slate-700">{t("dag.taskDesc")}</div>
                   <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">
                     {selectedFullTask.description}
                   </p>
@@ -1105,22 +1133,22 @@ export default function TaskDagCanvas({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700">
                   <UserIcon className="w-3.5 h-3.5 text-slate-500" />
-                  当前执行：
+                  {t("dag.currentAssignee")}
                   <strong className="font-semibold text-slate-900">
                     {selectedNode.claimed_by_user_name ||
                       (selectedNode.claimed_by_user_id
-                        ? memberMap.get(selectedNode.claimed_by_user_id) || "成员"
-                        : "未认领")}
+                        ? memberMap.get(selectedNode.claimed_by_user_id) || t("common.member")
+                        : t("common.unclaimed"))}
                   </strong>
                 </span>
                 {selectedFullTask?.pending_human_publish && (
                   <span className="px-2 py-1 rounded-lg bg-amber-100 text-amber-800 font-medium">
-                    等待人类终审发布
+                    {t("tasks.pendingHumanPublish")}
                   </span>
                 )}
                 {selectedFullTask?.is_lease_expired && (
                   <span className="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 font-medium">
-                    锁已超时停滞
+                    {t("tasks.leaseExpired")}
                   </span>
                 )}
               </div>
@@ -1130,7 +1158,7 @@ export default function TaskDagCanvas({
                 <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 space-y-2">
                   <div className="font-bold text-rose-800 flex items-center gap-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>检测到冲突风险</span>
+                    <span>{t("dag.conflictRiskTitle")}</span>
                   </div>
                   {selectedConflictEdges.length > 0 ? (
                     <div className="space-y-1.5">
@@ -1147,11 +1175,11 @@ export default function TaskDagCanvas({
                               onClick={() => setSelectedNodeId(peerId)}
                               className="text-left font-medium text-rose-900 hover:underline block"
                             >
-                              冲突任务：{peerNode?.title || peerId}
+                              {t("dag.conflictPeerTask", { title: peerNode?.title || peerId })}
                             </button>
                             {edge.label && (
                               <div className="text-[11px] text-rose-700 font-mono break-all">
-                                重叠领地：{edge.label}
+                                {t("dag.conflictOverlap", { label: edge.label })}
                               </div>
                             )}
                           </div>
@@ -1159,9 +1187,7 @@ export default function TaskDagCanvas({
                       })}
                     </div>
                   ) : (
-                    <p className="text-rose-700">
-                      该任务存在未解决的领地重叠、循环依赖或父子领地越界冲突。
-                    </p>
+                    <p className="text-rose-700">{t("dag.conflictGeneric")}</p>
                   )}
                 </div>
               )}
@@ -1170,7 +1196,7 @@ export default function TaskDagCanvas({
               <div className="space-y-1.5">
                 <div className="font-semibold text-slate-700 flex items-center gap-1">
                   <Lock className="w-3.5 h-3.5 text-amber-600" />
-                  <span>独占领地（Scope）</span>
+                  <span>{t("dag.exclusiveScopesTitle")}</span>
                 </div>
                 {selectedNode.exclusive_scopes.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
@@ -1184,7 +1210,7 @@ export default function TaskDagCanvas({
                     ))}
                   </div>
                 ) : (
-                  <div className="text-slate-400">未限定独占领地</div>
+                  <div className="text-slate-400">{t("dag.noExclusiveScopes")}</div>
                 )}
               </div>
 
@@ -1192,7 +1218,7 @@ export default function TaskDagCanvas({
               <div className="space-y-1.5">
                 <div className="font-semibold text-slate-700 flex items-center gap-1">
                   <Link2 className="w-3.5 h-3.5 text-sky-600" />
-                  <span>前置依赖（{selectedNode.depends_on_task_ids.length}）</span>
+                  <span>{t("dag.depsTitle", { count: selectedNode.depends_on_task_ids.length })}</span>
                 </div>
                 {selectedNode.depends_on_task_ids.length > 0 ? (
                   <div className="space-y-1">
@@ -1218,14 +1244,14 @@ export default function TaskDagCanvas({
                                 : "bg-indigo-100 text-indigo-700"
                             }`}
                           >
-                            {depDone ? "已满足" : "未完成"}
+                            {depDone ? t("dag.depSatisfied") : t("dag.depPending")}
                           </span>
                         </button>
                       );
                     })}
                   </div>
                 ) : (
-                  <div className="text-slate-400">无前置依赖（可直接按规则启动）</div>
+                  <div className="text-slate-400">{t("dag.noDeps")}</div>
                 )}
               </div>
 
@@ -1233,7 +1259,7 @@ export default function TaskDagCanvas({
               {selectedNode.child_ids.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="font-semibold text-slate-700">
-                    子任务（{selectedNode.child_ids.length}）
+                    {t("dag.childTasksTitle", { count: selectedNode.child_ids.length })}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {selectedNode.child_ids.map((cid) => {
@@ -1258,7 +1284,7 @@ export default function TaskDagCanvas({
 
               {/* Quick Actions delegated to TasksTab */}
               <div className="pt-3 border-t border-slate-200 space-y-2">
-                <div className="font-semibold text-slate-700">快捷操作</div>
+                <div className="font-semibold text-slate-700">{t("dag.quickActions")}</div>
                 {selectedFullTask ? (
                   <div className="flex flex-wrap gap-1.5">
                     <button
@@ -1267,7 +1293,7 @@ export default function TaskDagCanvas({
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 font-medium hover:bg-indigo-100 transition"
                     >
                       <MessageSquare className="w-3.5 h-3.5" />
-                      讨论
+                      {t("tasks.discussion")}
                     </button>
 
                     {canManage && selectedFullTask.status !== "done" && (
@@ -1277,7 +1303,7 @@ export default function TaskDagCanvas({
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
                       >
                         <Split className="w-3.5 h-3.5" />
-                        拆子任务
+                        {t("tasks.splitSubtask")}
                       </button>
                     )}
 
@@ -1288,7 +1314,7 @@ export default function TaskDagCanvas({
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
                       >
                         <GitBranch className="w-3.5 h-3.5" />
-                        排依赖
+                        {t("tasks.editDeps")}
                       </button>
                     )}
 
@@ -1299,7 +1325,9 @@ export default function TaskDagCanvas({
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition"
                       >
                         <Play className="w-3.5 h-3.5" />
-                        {selectedFullTask.pending_human_publish ? "人类确认发布" : "发布"}
+                        {selectedFullTask.pending_human_publish
+                          ? t("tasks.confirmHumanPublish")
+                          : t("tasks.publish")}
                       </button>
                     )}
 
@@ -1313,7 +1341,7 @@ export default function TaskDagCanvas({
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-sky-600 text-white font-medium hover:bg-sky-700 transition"
                         >
                           <Lock className="w-3.5 h-3.5" />
-                          认领上锁
+                          {t("tasks.claimLock")}
                         </button>
                       )}
 
@@ -1326,7 +1354,7 @@ export default function TaskDagCanvas({
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700 transition"
                         >
                           <Send className="w-3.5 h-3.5" />
-                          交作业
+                          {t("tasks.submitWork")}
                         </button>
                       )}
 
@@ -1338,12 +1366,12 @@ export default function TaskDagCanvas({
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 text-amber-800 hover:bg-amber-50 transition"
                         >
                           <Unlock className="w-3.5 h-3.5" />
-                          解锁
+                          {t("tasks.unlock")}
                         </button>
                       )}
                   </div>
                 ) : (
-                  <p className="text-slate-400">正在同步任务完整上下文...</p>
+                  <p className="text-slate-400">{t("dag.syncingContext")}</p>
                 )}
               </div>
             </div>

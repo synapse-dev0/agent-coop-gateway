@@ -6,14 +6,14 @@ import { Bell, Bot, Check, Copy, Globe, KeyRound, Plus, Terminal, Trash2, UserPl
 
 import CliQuickstartCard from "@/components/CliQuickstartCard";
 import { apiFetch } from "@/lib/api";
-import {
-  ROLE_LABELS,
-  type AgentToken,
-  type AgentTokenCreated,
-  type Invitation,
-  type Member,
-  type Project,
-  type WebhookItem,
+import { useI18n } from "@/lib/i18n";
+import type {
+  AgentToken,
+  AgentTokenCreated,
+  Invitation,
+  Member,
+  Project,
+  WebhookItem,
 } from "@/lib/types";
 
 interface Props {
@@ -35,6 +35,8 @@ export default function TeamAgentsTab({
   webhooks,
   onRefresh,
 }: Props) {
+  const { t, getRoleLabel } = useI18n();
+
   const canInvite = project.my_permissions.includes("member:invite");
   const canManageRoles = project.my_permissions.includes("member:manage_roles");
   const canManageWebhooks = project.my_permissions.includes("webhook:manage");
@@ -75,10 +77,10 @@ export default function TeamAgentsTab({
           max_uses: inviteMaxUses ? Number(inviteMaxUses) : null,
         }),
       });
-      setFeedback({ type: "ok", msg: `已生成邀请链接！邀请码：${inv.code}` });
+      setFeedback({ type: "ok", msg: t("team.inviteCreated", { code: inv.code }) });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "生成邀请失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("team.inviteFailed") });
     }
   }
 
@@ -94,7 +96,7 @@ export default function TeamAgentsTab({
       });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "修改角色失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("team.roleUpdateFailed") });
     }
   }
 
@@ -121,7 +123,7 @@ export default function TeamAgentsTab({
       setTokenName("");
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "签发工牌失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("team.tokenIssueFailed") });
     }
   }
 
@@ -140,10 +142,10 @@ export default function TeamAgentsTab({
       });
       setWhName("");
       setWhUrl("");
-      setFeedback({ type: "ok", msg: "已添加 Webhook 实时通知地址" });
+      setFeedback({ type: "ok", msg: t("team.webhookAdded") });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "添加 Webhook 失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("team.webhookAddFailed") });
     }
   }
 
@@ -171,21 +173,23 @@ export default function TeamAgentsTab({
         <div>
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <Bot className="w-5 h-5 text-indigo-600" />
-            我的 Agent 接入中心（签发实名工牌 & 一键配置 MCP）
+            {t("team.agentCenterTitle")}
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            把签发好的 MCP 配置粘贴到 Claude Code、Cursor、Antigravity 或自建 Agent 里，AI 将自动以你的角色权限参与协作。
-          </p>
+          <p className="text-xs text-slate-500 mt-0.5">{t("team.agentCenterDesc")}</p>
         </div>
 
         <div className="rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
           <div className="space-y-1 text-slate-700">
             <div className="font-semibold text-indigo-950 flex items-center gap-1.5">
               <Globe className="w-4 h-4 text-indigo-600 shrink-0" />
-              单项目工牌 vs 跨项目全局工牌
+              {t("team.tokenScopeCalloutTitle")}
             </div>
             <p className="text-slate-600 leading-relaxed">
-              当前页面签发的是<strong className="text-slate-900">单项目工牌（<code>acg_</code>）</strong>，仅限本项目隔离使用；如需一套配置通吃全部参与项目，请使用<strong className="text-slate-900">跨项目全局工牌（<code>acgu_</code>）</strong>，可在项目大厅顶部「全局 Agent 接入」一次配置并按项目动态切换。
+              {t("team.tokenScopeCalloutPrefix")}
+              <strong className="text-slate-900">{t("team.tokenScopeCalloutSingle")}</strong>
+              {t("team.tokenScopeCalloutMiddle")}
+              <strong className="text-slate-900">{t("team.tokenScopeCalloutGlobal")}</strong>
+              {t("team.tokenScopeCalloutSuffix")}
             </p>
           </div>
           <Link
@@ -193,7 +197,7 @@ export default function TeamAgentsTab({
             className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-medium hover:bg-indigo-50 transition"
           >
             <Globe className="w-3.5 h-3.5" />
-            前往大厅配置全局工牌 →
+            {t("team.goGlobalConfig")}
           </Link>
         </div>
 
@@ -203,7 +207,7 @@ export default function TeamAgentsTab({
               required
               value={tokenName}
               onChange={(e) => setTokenName(e.target.value)}
-              placeholder="工牌名称，如：我的 Cursor 前端助手"
+              placeholder={t("team.tokenNamePlaceholder")}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             />
             <select
@@ -215,16 +219,16 @@ export default function TeamAgentsTab({
               <option value="claude-code">Claude Code</option>
               <option value="cursor">Cursor</option>
               <option value="codex">Codex / Gemini CLI</option>
-              <option value="custom">自建 Agent / REST 脚本</option>
+              <option value="custom">{t("team.agentTypeCustom")}</option>
             </select>
             <select
               value={narrowMode}
               onChange={(e) => setNarrowMode(e.target.value as "full" | "readonly" | "custom")}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             >
-              <option value="full">继承我在本项目的全部权限</option>
-              <option value="readonly">收窄为「只读观察权限」</option>
-              <option value="custom">自定义勾选收窄权限</option>
+              <option value="full">{t("team.narrowFull")}</option>
+              <option value="readonly">{t("team.narrowReadonly")}</option>
+              <option value="custom">{t("team.narrowCustom")}</option>
             </select>
           </div>
 
@@ -252,7 +256,7 @@ export default function TeamAgentsTab({
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
           >
             <KeyRound className="w-4 h-4" />
-            签发 Agent 工牌并生成接入配置
+            {t("team.issueTokenBtn")}
           </button>
         </form>
 
@@ -261,13 +265,13 @@ export default function TeamAgentsTab({
           <div className="rounded-2xl bg-indigo-950 text-slate-100 p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="text-sm font-bold text-emerald-300">
-                🎉 工牌「{newlyCreatedToken.name}」签发成功！（密钥仅此一次展示，请立即复制保存）
+                {t("team.tokenIssuedSuccess", { name: newlyCreatedToken.name })}
               </div>
               <button
                 onClick={() => setNewlyCreatedToken(null)}
-                className="text-xs text-slate-400 hover:text-white"
+                className="text-xs text-slate-400 hover:text-white shrink-0"
               >
-                收起
+                {t("team.collapse")}
               </button>
             </div>
             <div className="text-xs flex items-center justify-between bg-slate-900 rounded-lg px-3 py-2">
@@ -277,7 +281,7 @@ export default function TeamAgentsTab({
                 className="ml-2 shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700"
               >
                 {copiedId === "raw-tok" ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                复制 Token
+                {copiedId === "raw-tok" ? t("common.copied") : t("team.copyToken")}
               </button>
             </div>
             <div className="space-y-2">
@@ -292,7 +296,7 @@ export default function TeamAgentsTab({
                         : "text-slate-300 hover:text-white"
                     }`}
                   >
-                    MCP JSON（Antigravity / Cursor / Claude Code）
+                    {t("team.mcpJsonTab")}
                   </button>
                   <button
                     type="button"
@@ -304,7 +308,7 @@ export default function TeamAgentsTab({
                     }`}
                   >
                     <Terminal className="w-3.5 h-3.5" />
-                    Codex TOML（~/.codex/config.toml）
+                    {t("team.codexTomlTab")}
                   </button>
                 </div>
 
@@ -317,7 +321,7 @@ export default function TeamAgentsTab({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white"
                   >
                     {copiedId === "mcp-json" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    复制 MCP JSON
+                    {copiedId === "mcp-json" ? t("common.copied") : t("team.copyMcpJson")}
                   </button>
                 ) : (
                   <button
@@ -332,7 +336,7 @@ export default function TeamAgentsTab({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white"
                   >
                     {copiedId === "codex-toml" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    复制 Codex TOML
+                    {copiedId === "codex-toml" ? t("common.copied") : t("team.copyCodexToml")}
                   </button>
                 )}
               </div>
@@ -344,7 +348,8 @@ export default function TeamAgentsTab({
               </pre>
             </div>
             <div className="text-xs text-slate-400">
-              REST API 入口：<code className="text-slate-200">{newlyCreatedToken.rest_api_base}</code>（Header:{" "}
+              {t("team.restApiEntry")}
+              <code className="text-slate-200">{newlyCreatedToken.rest_api_base}</code>（Header:{" "}
               <code className="text-slate-200">Authorization: Bearer &lt;Token&gt;</code>）
             </div>
           </div>
@@ -353,31 +358,31 @@ export default function TeamAgentsTab({
         {/* Active Tokens list */}
         <div className="divide-y divide-slate-100">
           {tokens.length === 0 ? (
-            <p className="text-xs text-slate-500 py-2">尚未签发任何 Agent 工牌</p>
+            <p className="text-xs text-slate-500 py-2">{t("team.noTokens")}</p>
           ) : (
-            tokens.map((t) => (
-              <div key={t.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            tokens.map((tok) => (
+              <div key={tok.id} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-semibold text-slate-900">{t.name}</span>
-                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">{t.agent_type}</span>
-                  <code className="text-slate-500">{t.token_prefix}...</code>
-                  <span className="text-slate-400">归属：{t.user_display_name}</span>
-                  {t.permission_overrides && (
+                  <span className="font-semibold text-slate-900">{tok.name}</span>
+                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">{tok.agent_type}</span>
+                  <code className="text-slate-500">{tok.token_prefix}...</code>
+                  <span className="text-slate-400">{t("team.tokenOwner", { name: tok.user_display_name })}</span>
+                  {tok.permission_overrides && (
                     <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800">
-                      已收窄权限（{t.effective_permissions.length} 项）
+                      {t("team.narrowedCount", { count: tok.effective_permissions.length })}
                     </span>
                   )}
-                  {t.is_revoked && (
-                    <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700">已吊销</span>
+                  {tok.is_revoked && (
+                    <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700">{t("team.revokedBadge")}</span>
                   )}
                 </div>
-                {!t.is_revoked && (
+                {!tok.is_revoked && (
                   <button
-                    onClick={() => handleRevokeToken(t.id)}
+                    onClick={() => handleRevokeToken(tok.id)}
                     className="inline-flex items-center gap-1 text-rose-600 hover:underline"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    吊销工牌
+                    {t("team.revokeToken")}
                   </button>
                 )}
               </div>
@@ -394,7 +399,7 @@ export default function TeamAgentsTab({
         <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <Users className="w-5 h-5 text-sky-600" />
-            项目成员与角色分配（{members.length}）
+            {t("team.membersTitle", { count: members.length })}
           </h2>
           <div className="divide-y divide-slate-100">
             {members.map((m) => (
@@ -419,7 +424,7 @@ export default function TeamAgentsTab({
                             : "bg-white text-slate-500 border-slate-200 hover:border-slate-300"
                         } disabled:cursor-default`}
                       >
-                        {ROLE_LABELS[role]?.split(" ")[0] || role}
+                        {getRoleLabel(role, true)}
                       </button>
                     );
                   })}
@@ -434,7 +439,7 @@ export default function TeamAgentsTab({
             <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-emerald-600" />
-                拉人加入项目（邀请链接）
+                {t("team.inviteSectionTitle")}
               </h2>
               <form onSubmit={handleCreateInvite} className="flex flex-wrap gap-2">
                 <select
@@ -442,16 +447,16 @@ export default function TeamAgentsTab({
                   onChange={(e) => setInviteRole(e.target.value)}
                   className="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white"
                 >
-                  <option value="contributor">默认角色：参与方 (Contributor)</option>
-                  <option value="pm">默认角色：项目经理 (PM)</option>
-                  <option value="reviewer">默认角色：验收方 (Reviewer)</option>
+                  <option value="contributor">{t("team.inviteDefaultContributor")}</option>
+                  <option value="pm">{t("team.inviteDefaultPm")}</option>
+                  <option value="reviewer">{t("team.inviteDefaultReviewer")}</option>
                 </select>
                 <input
                   type="number"
                   min={1}
                   value={inviteMaxUses}
                   onChange={(e) => setInviteMaxUses(e.target.value)}
-                  placeholder="次数上限"
+                  placeholder={t("team.inviteMaxUsesPlaceholder")}
                   className="w-24 rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
                 />
                 <button
@@ -459,7 +464,7 @@ export default function TeamAgentsTab({
                   className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  生成链接
+                  {t("team.generateInviteBtn")}
                 </button>
               </form>
               <div className="space-y-2">
@@ -471,8 +476,11 @@ export default function TeamAgentsTab({
                     <div className="truncate">
                       <div className="font-mono text-slate-800 truncate">{inv.invite_url}</div>
                       <div className="text-slate-500 mt-0.5">
-                        角色：{inv.default_roles.join(", ")} · 已用 {inv.use_count}
-                        {inv.max_uses ? `/${inv.max_uses}` : ""}
+                        {t("team.inviteMeta", {
+                          roles: inv.default_roles.map((r) => getRoleLabel(r, true)).join(", "),
+                          used: inv.use_count,
+                          max: inv.max_uses ? `/${inv.max_uses}` : "",
+                        })}
                       </div>
                     </div>
                     <button
@@ -480,7 +488,7 @@ export default function TeamAgentsTab({
                       className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100"
                     >
                       {copiedId === inv.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      复制
+                      {copiedId === inv.id ? t("common.copied") : t("common.copy")}
                     </button>
                   </div>
                 ))}
@@ -492,7 +500,7 @@ export default function TeamAgentsTab({
           <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Bell className="w-5 h-5 text-amber-600" />
-              Webhook 实时事件推送
+              {t("team.webhookTitle")}
             </h2>
             {canManageWebhooks && (
               <form onSubmit={handleCreateWebhook} className="space-y-2">
@@ -501,7 +509,7 @@ export default function TeamAgentsTab({
                     required
                     value={whName}
                     onChange={(e) => setWhName(e.target.value)}
-                    placeholder="名称（如：飞书群/自建Agent）"
+                    placeholder={t("team.webhookNamePlaceholder")}
                     className="w-40 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
                   />
                   <input
@@ -515,14 +523,14 @@ export default function TeamAgentsTab({
                     type="submit"
                     className="px-3 py-1.5 text-xs rounded-lg bg-slate-900 text-white hover:bg-slate-800"
                   >
-                    添加
+                    {t("team.webhookAddBtn")}
                   </button>
                 </div>
               </form>
             )}
             <div className="space-y-2">
               {webhooks.length === 0 ? (
-                <p className="text-xs text-slate-500">尚未配置外部 Webhook（网页端已默认开启 SSE 实时流刷新）。</p>
+                <p className="text-xs text-slate-500">{t("team.noWebhooks")}</p>
               ) : (
                 webhooks.map((w) => (
                   <div

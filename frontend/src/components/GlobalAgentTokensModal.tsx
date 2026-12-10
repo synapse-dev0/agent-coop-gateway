@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
+import { useI18n, type TranslationKey } from "@/lib/i18n";
 import type { AgentToken, AgentTokenCreated, Project } from "@/lib/types";
 
 interface Props {
@@ -26,25 +27,25 @@ interface Props {
 type PresetMode = "full" | "developer" | "readonly" | "custom";
 type SnippetTab = "mcp_json" | "codex_toml";
 
-const PERMISSION_CATALOG: { key: string; label: string }[] = [
-  { key: "project:read", label: "查看项目总目标、红线与进度" },
-  { key: "project:manage", label: "修改项目总目标、全局红线与门禁开关" },
-  { key: "member:invite", label: "生成邀请链接拉人加入" },
-  { key: "member:manage_roles", label: "分配与修改成员角色" },
-  { key: "webhook:manage", label: "配置外部 Webhook 推送通知" },
-  { key: "contract:read", label: "查看公共契约（只读图纸）" },
-  { key: "contract:write", label: "创建与更新公共契约版本" },
-  { key: "task:read", label: "查看任务树、依赖与领地" },
-  { key: "task:draft", label: "创建任务草稿/提建议" },
-  { key: "task:manage", label: "编辑/拆解父子任务、排依赖、划领地" },
-  { key: "task:publish", label: "正式发布任务（触发冲突体检）" },
-  { key: "task:waive_scope", label: "特批豁免越界修改" },
-  { key: "task:release_lease", label: "强制释放超时/停滞任务锁" },
-  { key: "task:claim", label: "认领就绪任务并上锁" },
-  { key: "task:submit", label: "提交任务交付物与改动清单" },
-  { key: "task:review", label: "填写预审意见与验收清单核对" },
-  { key: "task:approve", label: "正式验收通过或打回任务" },
-  { key: "audit:read", label: "查看全链路审计日志" },
+const PERMISSION_KEYS: { key: string; labelKey: TranslationKey }[] = [
+  { key: "project:read", labelKey: "globalTokens.perm.project:read" },
+  { key: "project:manage", labelKey: "globalTokens.perm.project:manage" },
+  { key: "member:invite", labelKey: "globalTokens.perm.member:invite" },
+  { key: "member:manage_roles", labelKey: "globalTokens.perm.member:manage_roles" },
+  { key: "webhook:manage", labelKey: "globalTokens.perm.webhook:manage" },
+  { key: "contract:read", labelKey: "globalTokens.perm.contract:read" },
+  { key: "contract:write", labelKey: "globalTokens.perm.contract:write" },
+  { key: "task:read", labelKey: "globalTokens.perm.task:read" },
+  { key: "task:draft", labelKey: "globalTokens.perm.task:draft" },
+  { key: "task:manage", labelKey: "globalTokens.perm.task:manage" },
+  { key: "task:publish", labelKey: "globalTokens.perm.task:publish" },
+  { key: "task:waive_scope", labelKey: "globalTokens.perm.task:waive_scope" },
+  { key: "task:release_lease", labelKey: "globalTokens.perm.task:release_lease" },
+  { key: "task:claim", labelKey: "globalTokens.perm.task:claim" },
+  { key: "task:submit", labelKey: "globalTokens.perm.task:submit" },
+  { key: "task:review", labelKey: "globalTokens.perm.task:review" },
+  { key: "task:approve", labelKey: "globalTokens.perm.task:approve" },
+  { key: "audit:read", labelKey: "globalTokens.perm.audit:read" },
 ];
 
 const DEVELOPER_PERMS = [
@@ -59,27 +60,6 @@ const DEVELOPER_PERMS = [
 
 const READONLY_PERMS = ["project:read", "contract:read", "task:read", "audit:read"];
 
-const AGENT_TYPE_OPTIONS: { value: string; label: string }[] = [
-  { value: "antigravity", label: "Antigravity" },
-  { value: "codex", label: "Codex / Gemini CLI" },
-  { value: "claude-code", label: "Claude Code" },
-  { value: "cursor", label: "Cursor" },
-  { value: "custom", label: "自建 Agent / REST 脚本" },
-];
-
-function formatDateTime(value: string | null): string {
-  if (!value) return "尚未使用";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleString("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function buildFallbackCodexToml(token: AgentTokenCreated): string {
   return [
     "[mcp_servers.agent_coop_gateway]",
@@ -89,6 +69,8 @@ function buildFallbackCodexToml(token: AgentTokenCreated): string {
 }
 
 export default function GlobalAgentTokensModal({ open, onClose, projects }: Props) {
+  const { t, formatDateTime } = useI18n();
+
   const [tokens, setTokens] = useState<AgentToken[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -116,12 +98,12 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
     } catch (err) {
       setFeedback({
         type: "err",
-        msg: err instanceof Error ? err.message : "加载全局 Agent 工牌失败",
+        msg: err instanceof Error ? err.message : t("globalTokens.loadFailed"),
       });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!open) return;
@@ -142,6 +124,25 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
 
   if (!open) return null;
 
+  const agentTypeOptions = [
+    { value: "antigravity", label: "Antigravity" },
+    { value: "codex", label: "Codex / Gemini CLI" },
+    { value: "claude-code", label: "Claude Code" },
+    { value: "cursor", label: "Cursor" },
+    { value: "custom", label: t("team.agentTypeCustom") },
+  ];
+
+  function formatTimestamp(value: string | null): string {
+    if (!value) return t("globalTokens.neverUsed");
+    return formatDateTime(value, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
   function copyText(id: string, text: string) {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
@@ -152,11 +153,11 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
     e.preventDefault();
     const trimmedName = tokenName.trim();
     if (!trimmedName) {
-      setFeedback({ type: "err", msg: "请输入工牌名称" });
+      setFeedback({ type: "err", msg: t("globalTokens.nameRequired") });
       return;
     }
     if (presetMode === "custom" && customPerms.length === 0) {
-      setFeedback({ type: "err", msg: "自定义权限模式下请至少勾选 1 个权限点" });
+      setFeedback({ type: "err", msg: t("globalTokens.customPermRequired") });
       return;
     }
 
@@ -186,13 +187,13 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
       setTokenName("");
       setFeedback({
         type: "ok",
-        msg: `全局通用工牌「${created.name}」签发成功，请立即复制保存密钥与配置文件。`,
+        msg: t("globalTokens.issuedSuccess", { name: created.name }),
       });
       await loadTokens();
     } catch (err) {
       setFeedback({
         type: "err",
-        msg: err instanceof Error ? err.message : "签发全局工牌失败",
+        msg: err instanceof Error ? err.message : t("globalTokens.issueFailed"),
       });
     } finally {
       setSubmitting(false);
@@ -207,17 +208,17 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
         method: "PATCH",
         body: JSON.stringify({ default_project_id: nextProjectId || null }),
       });
-      setTokens((prev) => prev.map((t) => (t.id === tokenId ? updated : t)));
+      setTokens((prev) => prev.map((tok) => (tok.id === tokenId ? updated : tok)));
       setFeedback({
         type: "ok",
         msg: updated.default_project_name
-          ? `已将默认项目切换为「${updated.default_project_name}」`
-          : "已清除默认项目绑定（Agent 可通过 select_project 动态切换）",
+          ? t("globalTokens.defaultProjectSwitched", { name: updated.default_project_name })
+          : t("globalTokens.defaultProjectCleared"),
       });
     } catch (err) {
       setFeedback({
         type: "err",
-        msg: err instanceof Error ? err.message : "切换默认项目失败",
+        msg: err instanceof Error ? err.message : t("globalTokens.switchProjectFailed"),
       });
     } finally {
       setUpdatingTokenId(null);
@@ -229,12 +230,12 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
     setFeedback(null);
     try {
       await apiFetch<void>(`/api/v1/users/me/agent-tokens/${tokenId}`, { method: "DELETE" });
-      setFeedback({ type: "ok", msg: "已吊销该全局 Agent 工牌" });
+      setFeedback({ type: "ok", msg: t("globalTokens.revokedOk") });
       await loadTokens();
     } catch (err) {
       setFeedback({
         type: "err",
-        msg: err instanceof Error ? err.message : "吊销工牌失败",
+        msg: err instanceof Error ? err.message : t("globalTokens.revokeFailed"),
       });
     } finally {
       setRevokingTokenId(null);
@@ -265,19 +266,23 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                全局 Agent 接入（用户级通用工牌 <code className="text-indigo-700 text-sm">acgu_</code>）
+                {t("globalTokens.modalTitlePrefix")}{" "}
+                <code className="text-indigo-700 text-sm">acgu_</code>
+                {t("globalTokens.modalTitleSuffix")}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                一次配置通吃你参与的所有协作项目，Agent 可通过{" "}
-                <code className="font-mono text-slate-700">list_my_projects</code> /{" "}
-                <code className="font-mono text-slate-700">select_project</code> 动态切换项目并自动按项目角色收窄权限。
+                {t("globalTokens.modalDescPrefix")}{" "}
+                <code className="font-mono text-slate-700">list_my_projects</code>{" "}
+                {t("globalTokens.modalDescMiddle")}{" "}
+                <code className="font-mono text-slate-700">select_project</code>{" "}
+                {t("globalTokens.modalDescSuffix")}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭弹窗"
+            aria-label={t("globalTokens.closeAria")}
             className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition"
           >
             <X className="w-5 h-5" />
@@ -302,34 +307,38 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
             onSubmit={handleIssueGlobalToken}
             className="rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-4"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-indigo-600" />
-                签发新的全局通用工牌
+                {t("globalTokens.formTitle")}
               </div>
-              <span className="text-xs text-slate-500">令牌前缀：acgu_（支持 MCP 与 REST API）</span>
+              <span className="text-xs text-slate-500">{t("globalTokens.tokenPrefixHint")}</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">工牌名称 *</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t("globalTokens.fieldName")}
+                </label>
                 <input
                   required
                   value={tokenName}
                   onChange={(e) => setTokenName(e.target.value)}
-                  placeholder="例如：我的主力 Antigravity / Codex 全局助手"
+                  placeholder={t("globalTokens.fieldNamePlaceholder")}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Agent 类型</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t("globalTokens.fieldAgentType")}
+                </label>
                 <select
                   value={agentType}
                   onChange={(e) => setAgentType(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 >
-                  {AGENT_TYPE_OPTIONS.map((opt) => (
+                  {agentTypeOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
@@ -338,27 +347,31 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">权限策略预设</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t("globalTokens.fieldPreset")}
+                </label>
                 <select
                   value={presetMode}
                   onChange={(e) => setPresetMode(e.target.value as PresetMode)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 >
-                  <option value="full">继承各项目全部角色权限</option>
-                  <option value="developer">开发执行权限（读+认领+提交）</option>
-                  <option value="readonly">仅只读观察</option>
-                  <option value="custom">自定义权限点</option>
+                  <option value="full">{t("globalTokens.presetFull")}</option>
+                  <option value="developer">{t("globalTokens.presetDeveloper")}</option>
+                  <option value="readonly">{t("globalTokens.presetReadonly")}</option>
+                  <option value="custom">{t("globalTokens.presetCustom")}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">默认绑定项目（可选）</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  {t("globalTokens.fieldDefaultProject")}
+                </label>
                 <select
                   value={defaultProjectId}
                   onChange={(e) => setDefaultProjectId(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 >
-                  <option value="">不预设默认项目（Agent 可随时调用 select_project 切换）</option>
+                  <option value="">{t("globalTokens.noDefaultProject")}</option>
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -371,80 +384,79 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
             {presetMode === "custom" && (
               <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-slate-700">
-                    勾选允许该全局工牌使用的最大权限上限（实际执行时仍与项目成员角色取交集）：
-                  </span>
+                  <span className="text-xs font-medium text-slate-700">{t("globalTokens.customPermsHint")}</span>
                   <div className="flex flex-wrap gap-1.5 text-xs">
                     <button
                       type="button"
-                      onClick={() => setCustomPerms(PERMISSION_CATALOG.map((p) => p.key))}
+                      onClick={() => setCustomPerms(PERMISSION_KEYS.map((p) => p.key))}
                       className="px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-50 text-slate-600"
                     >
-                      全选
+                      {t("globalTokens.selectAll")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCustomPerms(DEVELOPER_PERMS)}
                       className="px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-50 text-slate-600"
                     >
-                      开发权限
+                      {t("globalTokens.selectDev")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCustomPerms(READONLY_PERMS)}
                       className="px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-50 text-slate-600"
                     >
-                      只读
+                      {t("globalTokens.selectReadonly")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCustomPerms([])}
                       className="px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-50 text-slate-600"
                     >
-                      清空
+                      {t("globalTokens.clearAll")}
                     </button>
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
-                  {PERMISSION_CATALOG.map((perm) => (
-                    <label
-                      key={perm.key}
-                      title={perm.label}
-                      className="flex items-start gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 cursor-pointer hover:bg-slate-50"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={customPerms.includes(perm.key)}
-                        onChange={(e) =>
-                          setCustomPerms((prev) =>
-                            e.target.checked
-                              ? [...prev, perm.key]
-                              : prev.filter((item) => item !== perm.key)
-                          )
-                        }
-                        className="mt-0.5 rounded border-slate-300 text-indigo-600"
-                      />
-                      <div className="min-w-0">
-                        <div className="font-mono text-slate-800">{perm.key}</div>
-                        <div className="text-[11px] text-slate-500 truncate">{perm.label}</div>
-                      </div>
-                    </label>
-                  ))}
+                  {PERMISSION_KEYS.map((perm) => {
+                    const label = t(perm.labelKey);
+                    return (
+                      <label
+                        key={perm.key}
+                        title={label}
+                        className="flex items-start gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 cursor-pointer hover:bg-slate-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={customPerms.includes(perm.key)}
+                          onChange={(e) =>
+                            setCustomPerms((prev) =>
+                              e.target.checked
+                                ? [...prev, perm.key]
+                                : prev.filter((item) => item !== perm.key)
+                            )
+                          }
+                          className="mt-0.5 rounded border-slate-300 text-indigo-600"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-mono text-slate-800">{perm.key}</div>
+                          <div className="text-[11px] text-slate-500 truncate">{label}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-3 pt-1">
-              <span className="text-xs text-slate-500">
-                安全原则：全局工牌仅在你本人所属项目生效，且实际权限 = 项目角色权限 ∩ 工牌收窄上限。
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span className="text-xs text-slate-500">{t("globalTokens.securityPrinciple")}</span>
               <button
                 type="submit"
                 disabled={submitting}
                 className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition"
               >
                 <KeyRound className="w-4 h-4" />
-                {submitting ? "正在签发..." : "签发全局工牌并生成配置"}
+                {submitting ? t("globalTokens.issuing") : t("globalTokens.issueBtn")}
               </button>
             </div>
           </form>
@@ -454,14 +466,14 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
             <div className="rounded-2xl bg-indigo-950 text-slate-100 p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-sm font-bold text-emerald-300">
-                  🎉 全局工牌「{newlyCreatedToken.name}」签发成功！（密钥仅此一次展示，请立即复制保存）
+                  {t("globalTokens.mintedBanner", { name: newlyCreatedToken.name })}
                 </div>
                 <button
                   type="button"
                   onClick={() => setNewlyCreatedToken(null)}
-                  className="text-xs text-slate-400 hover:text-white"
+                  className="text-xs text-slate-400 hover:text-white shrink-0"
                 >
-                  收起
+                  {t("team.collapse")}
                 </button>
               </div>
 
@@ -477,7 +489,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                   ) : (
                     <Copy className="w-3.5 h-3.5" />
                   )}
-                  复制 Token
+                  {copiedId === "global-raw-tok" ? t("common.copied") : t("team.copyToken")}
                 </button>
               </div>
 
@@ -494,7 +506,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                           : "text-slate-300 hover:text-white"
                       }`}
                     >
-                      MCP JSON（Antigravity / Cursor / Claude Code）
+                      {t("team.mcpJsonTab")}
                     </button>
                     <button
                       type="button"
@@ -506,7 +518,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                       }`}
                     >
                       <Terminal className="w-3.5 h-3.5" />
-                      Codex TOML（~/.codex/config.toml）
+                      {t("team.codexTomlTab")}
                     </button>
                   </div>
 
@@ -521,7 +533,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
-                      复制 MCP JSON
+                      {copiedId === "global-mcp-json" ? t("common.copied") : t("team.copyMcpJson")}
                     </button>
                   ) : (
                     <button
@@ -534,7 +546,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
-                      复制 Codex TOML
+                      {copiedId === "global-codex-toml" ? t("common.copied") : t("team.copyCodexToml")}
                     </button>
                   )}
                 </div>
@@ -546,7 +558,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 pt-1 border-t border-indigo-900/80">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span>REST API 入口：</span>
+                  <span>{t("team.restApiEntry")}</span>
                   <code className="text-slate-100 bg-slate-900 px-2 py-0.5 rounded">
                     {newlyCreatedToken.rest_api_base}
                   </code>
@@ -560,7 +572,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
-                    复制入口
+                    {copiedId === "global-rest-api" ? t("common.copied") : t("globalTokens.copyRestEntry")}
                   </button>
                 </div>
                 <span className="text-slate-400">
@@ -574,7 +586,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900">
-                我已签发的全局通用工牌（{tokens.length}）
+                {t("globalTokens.listTitle", { count: tokens.length })}
               </h3>
               <button
                 type="button"
@@ -583,7 +595,7 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                 className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-                刷新
+                {t("common.refresh")}
               </button>
             </div>
 
@@ -595,49 +607,50 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
               </div>
             ) : tokens.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-                尚未签发任何用户级全局工牌，填写上方表单即可生成一把通吃所有项目的 <code className="font-mono">acgu_</code> 钥匙。
+                {t("globalTokens.emptyListPrefix")} <code className="font-mono">acgu_</code>{" "}
+                {t("globalTokens.emptyListSuffix")}
               </div>
             ) : (
               <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-                {tokens.map((t) => {
+                {tokens.map((tok) => {
                   const hasUnknownDefault =
-                    Boolean(t.default_project_id) &&
-                    !projects.some((p) => p.id === t.default_project_id);
+                    Boolean(tok.default_project_id) &&
+                    !projects.some((p) => p.id === tok.default_project_id);
 
                   return (
                     <div
-                      key={t.id}
+                      key={tok.id}
                       className={`p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-xs ${
-                        t.is_revoked ? "bg-slate-50/80 opacity-75" : "bg-white"
+                        tok.is_revoked ? "bg-slate-50/80 opacity-75" : "bg-white"
                       }`}
                     >
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-sm text-slate-900">{t.name}</span>
+                          <span className="font-semibold text-sm text-slate-900">{tok.name}</span>
                           <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">
-                            {t.agent_type}
+                            {tok.agent_type}
                           </span>
                           <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-100">
-                            全局通用
+                            {t("globalTokens.globalScopeBadge")}
                           </span>
-                          <code className="text-slate-500 font-mono">{t.token_prefix}...</code>
-                          {t.permission_overrides ? (
+                          <code className="text-slate-500 font-mono">{tok.token_prefix}...</code>
+                          {tok.permission_overrides ? (
                             <span
-                              title={t.permission_overrides.join(", ")}
+                              title={tok.permission_overrides.join(", ")}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200"
                             >
                               <Shield className="w-3 h-3" />
-                              已收窄权限（{t.permission_overrides.length} 项）
+                              {t("globalTokens.narrowedBadge", { count: tok.permission_overrides.length })}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                               <Shield className="w-3 h-3" />
-                              继承各项目全权限
+                              {t("globalTokens.fullPermsBadge")}
                             </span>
                           )}
-                          {t.is_revoked && (
+                          {tok.is_revoked && (
                             <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-medium">
-                              已吊销
+                              {t("team.revokedBadge")}
                             </span>
                           )}
                         </div>
@@ -645,26 +658,26 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                         <div className="flex items-center gap-4 text-slate-500 flex-wrap">
                           <span className="inline-flex items-center gap-1">
                             <Clock className="w-3.5 h-3.5 text-slate-400" />
-                            最近使用：{formatDateTime(t.last_used_at)}
+                            {t("globalTokens.lastUsed", { time: formatTimestamp(tok.last_used_at) })}
                           </span>
-                          <span>创建于：{formatDateTime(t.created_at)}</span>
+                          <span>{t("globalTokens.createdAt", { time: formatTimestamp(tok.created_at) })}</span>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3 shrink-0 flex-wrap">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-slate-500">默认项目：</span>
+                          <span className="text-slate-500">{t("globalTokens.defaultProjectLabel")}</span>
                           <select
-                            aria-label={`切换工牌 ${t.name} 的默认项目`}
-                            disabled={t.is_revoked || updatingTokenId === t.id}
-                            value={t.default_project_id || ""}
-                            onChange={(e) => handleSwitchDefaultProject(t.id, e.target.value)}
+                            aria-label={t("globalTokens.switchProjectAria", { name: tok.name })}
+                            disabled={tok.is_revoked || updatingTokenId === tok.id}
+                            value={tok.default_project_id || ""}
+                            onChange={(e) => handleSwitchDefaultProject(tok.id, e.target.value)}
                             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 max-w-52 disabled:bg-slate-100 disabled:text-slate-400 focus:border-indigo-500 focus:outline-none"
                           >
-                            <option value="">未指定默认项目</option>
-                            {hasUnknownDefault && t.default_project_id && (
-                              <option value={t.default_project_id}>
-                                {t.default_project_name || t.default_project_id}
+                            <option value="">{t("globalTokens.noDefaultOption")}</option>
+                            {hasUnknownDefault && tok.default_project_id && (
+                              <option value={tok.default_project_id}>
+                                {tok.default_project_name || tok.default_project_id}
                               </option>
                             )}
                             {projects.map((p) => (
@@ -675,15 +688,15 @@ export default function GlobalAgentTokensModal({ open, onClose, projects }: Prop
                           </select>
                         </div>
 
-                        {!t.is_revoked && (
+                        {!tok.is_revoked && (
                           <button
                             type="button"
-                            disabled={revokingTokenId === t.id}
-                            onClick={() => handleRevokeToken(t.id)}
+                            disabled={revokingTokenId === tok.id}
+                            onClick={() => handleRevokeToken(tok.id)}
                             className="inline-flex items-center gap-1 text-rose-600 hover:text-rose-700 hover:underline px-2 py-1 rounded disabled:opacity-50"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                            {revokingTokenId === t.id ? "吊销中..." : "吊销工牌"}
+                            {revokingTokenId === tok.id ? t("globalTokens.revoking") : t("team.revokeToken")}
                           </button>
                         )}
                       </div>

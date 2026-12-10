@@ -82,7 +82,8 @@ export async function apiFetch<T>(
 
   if (!resp.ok) {
     const detail = (parsed as { detail?: unknown })?.detail ?? parsed;
-    let msg = `请求失败 (${resp.status})`;
+    const isEn = typeof window !== "undefined" && localStorage.getItem("acg_locale") === "en";
+    let msg = isEn ? `Request failed (${resp.status})` : `请求失败 (${resp.status})`;
     if (typeof detail === "string") {
       msg = detail;
     } else if (detail && typeof detail === "object" && "message" in detail) {

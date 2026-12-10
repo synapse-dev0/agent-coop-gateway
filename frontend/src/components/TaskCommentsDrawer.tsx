@@ -15,14 +15,13 @@ import {
 } from "lucide-react";
 
 import { apiFetch, getStoredUser } from "@/lib/api";
-import {
-  COMMENT_TYPE_META,
-  STATUS_META,
-  type Project,
-  type TaskComment,
-  type TaskCommentType,
-  type TaskItem,
-  type User,
+import { useI18n } from "@/lib/i18n";
+import type {
+  Project,
+  TaskComment,
+  TaskCommentType,
+  TaskItem,
+  User,
 } from "@/lib/types";
 
 interface Props {
@@ -59,6 +58,8 @@ export default function TaskCommentsDrawer({
   onRefresh,
   refreshTick = 0,
 }: Props) {
+  const { t, formatDateTime, getStatusMeta, getCommentTypeMeta } = useI18n();
+
   const canRead = project.my_permissions.includes("task:read");
   const canManage = project.my_permissions.includes("task:manage");
   const currentUser = getStoredUser<User>();
@@ -95,14 +96,14 @@ export default function TaskCommentsDrawer({
         setErrorMsg(null);
       } catch (err) {
         if (!silent) {
-          setErrorMsg(err instanceof Error ? err.message : "加载任务留言失败");
+          setErrorMsg(err instanceof Error ? err.message : t("comments.loadFailed"));
         }
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [project.id, task.id]
+    [project.id, task.id, t]
   );
 
   // Initial load when task changes
@@ -165,7 +166,7 @@ export default function TaskCommentsDrawer({
       setFilterMode("all");
       await onRefresh();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "发表留言失败");
+      setErrorMsg(err instanceof Error ? err.message : t("comments.postFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -186,16 +187,13 @@ export default function TaskCommentsDrawer({
       setComments((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
       await onRefresh();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "更新解决状态失败");
+      setErrorMsg(err instanceof Error ? err.message : t("comments.toggleFailed"));
     } finally {
       setTogglingIds((prev) => ({ ...prev, [comment.id]: false }));
     }
   }
 
-  const statusMeta = STATUS_META[task.status] || {
-    label: task.status,
-    color: "bg-slate-100 text-slate-700 border-slate-200",
-  };
+  const statusMeta = getStatusMeta(task.status);
 
   const unresolvedCount = comments.filter((c) => !c.resolved).length;
   const attentionCount = comments.filter(
@@ -213,9 +211,9 @@ export default function TaskCommentsDrawer({
   });
 
   const placeholderByType: Record<TaskCommentType, string> = {
-    discussion: "输入讨论内容、上下文补充或交接说明（支持 Ctrl/Cmd + Enter 快捷发送）...",
-    blocker: "描述当前阻塞点、缺失的前置条件以及需要谁协助处理...",
-    contract_change_request: "说明需要调整的契约接口路径、字段名称及变更原因，提交 PM 评估...",
+    discussion: t("comments.placeholderDiscussion"),
+    blocker: t("comments.placeholderBlocker"),
+    contract_change_request: t("comments.placeholderContract"),
   };
 
   return (
@@ -224,7 +222,7 @@ export default function TaskCommentsDrawer({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`任务讨论：${task.title}`}
+      aria-label={t("comments.dialogAria", { title: task.title })}
     >
       <div
         className="bg-white w-full max-w-xl h-full shadow-2xl border-l border-slate-200 flex flex-col"
@@ -241,7 +239,7 @@ export default function TaskCommentsDrawer({
                   {statusMeta.label}
                 </span>
                 <span className="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full">
-                  任务讨论与契约留言
+                  {t("comments.headerBadge")}
                 </span>
               </div>
               <h3 className="text-base font-bold text-slate-900 leading-snug break-words">
@@ -255,7 +253,7 @@ export default function TaskCommentsDrawer({
                 onClick={() => fetchComments(true)}
                 disabled={refreshing || loading}
                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition disabled:opacity-50"
-                title="手动刷新留言"
+                title={t("comments.refreshTooltip")}
               >
                 <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
               </button>
@@ -263,7 +261,7 @@ export default function TaskCommentsDrawer({
                 type="button"
                 onClick={onClose}
                 className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition"
-                title="关闭讨论抽屉 (Esc)"
+                title={t("comments.closeTooltip")}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -282,7 +280,7 @@ export default function TaskCommentsDrawer({
                     : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                全部 ({comments.length})
+                {t("comments.filterAll", { count: comments.length })}
               </button>
               <button
                 type="button"
@@ -293,7 +291,7 @@ export default function TaskCommentsDrawer({
                     : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                待解决 ({unresolvedCount})
+                {t("comments.filterUnresolved", { count: unresolvedCount })}
               </button>
               <button
                 type="button"
@@ -304,11 +302,11 @@ export default function TaskCommentsDrawer({
                     : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                阻塞 / 契约变更
-                {attentionCount > 0 ? ` (${attentionCount} 未解决)` : ""}
+                {t("comments.filterAttention")}
+                {attentionCount > 0 ? t("comments.attentionUnresolved", { count: attentionCount }) : ""}
               </button>
             </div>
-            <span className="text-[11px] text-slate-400">支持 Web 与 MCP 实时互通</span>
+            <span className="text-[11px] text-slate-400">{t("comments.realtimeHint")}</span>
           </div>
         </div>
 
@@ -321,7 +319,7 @@ export default function TaskCommentsDrawer({
               onClick={() => setErrorMsg(null)}
               className="text-rose-500 hover:text-rose-800 font-medium shrink-0"
             >
-              关闭
+              {t("common.close")}
             </button>
           </div>
         )}
@@ -330,23 +328,21 @@ export default function TaskCommentsDrawer({
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 bg-slate-50/40">
           {loading ? (
             <div className="py-16 text-center text-sm text-slate-500">
-              正在加载任务讨论记录...
+              {t("comments.loading")}
             </div>
           ) : visibleComments.length === 0 ? (
             <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-8 text-center space-y-2 my-6">
               <MessageSquare className="w-7 h-7 text-slate-400 mx-auto" />
               <div className="text-sm font-medium text-slate-700">
-                {comments.length === 0 ? "暂无任务留言" : "当前筛选条件下没有留言"}
+                {comments.length === 0 ? t("comments.emptyNone") : t("comments.emptyFiltered")}
               </div>
               <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
-                {comments.length === 0
-                  ? "可在此发起普通讨论、上报阻塞求助或提出契约变更请求；外部 Agent 也可通过 MCP 工具实时参与发言。"
-                  : "切换到「全部」即可查看历史或已解决的讨论记录。"}
+                {comments.length === 0 ? t("comments.emptyNoneDesc") : t("comments.emptyFilteredDesc")}
               </p>
             </div>
           ) : (
             visibleComments.map((comment) => {
-              const typeMeta = COMMENT_TYPE_META[comment.comment_type] || COMMENT_TYPE_META.discussion;
+              const typeMeta = getCommentTypeMeta(comment.comment_type);
               const isAgent = Boolean(comment.author_agent_name || comment.author_agent_token_id);
               const isMine = Boolean(currentUser && currentUser.id === comment.author_user_id);
               const canToggleResolve = canManage || !currentUser || isMine;
@@ -369,19 +365,19 @@ export default function TaskCommentsDrawer({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-xs font-bold text-slate-900">
-                        {comment.author_user_name || "项目成员"}
-                        {isMine ? "（我）" : ""}
+                        {comment.author_user_name || t("comments.defaultAuthor")}
+                        {isMine ? t("common.youSuffix") : ""}
                       </span>
 
                       {isAgent ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
                           <Bot className="w-3 h-3" />
-                          {comment.author_agent_name || "Agent 工牌发言"}
+                          {comment.author_agent_name || t("comments.defaultAgent")}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-600 border border-slate-200">
                           <UserIcon className="w-3 h-3" />
-                          本人网页操作
+                          {t("common.webUi")}
                         </span>
                       )}
 
@@ -401,9 +397,9 @@ export default function TaskCommentsDrawer({
                       title={
                         canToggleResolve
                           ? comment.resolved
-                            ? "点击重新打开该留言"
-                            : "点击标记该留言为已解决"
-                          : "仅留言作者本人或拥有任务管理权限的 PM/Owner 可切换解决状态"
+                            ? t("comments.reopenTooltip")
+                            : t("comments.resolveTooltip")
+                          : t("comments.resolveForbiddenTooltip")
                       }
                       className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border font-medium shrink-0 transition ${
                         comment.resolved
@@ -414,12 +410,12 @@ export default function TaskCommentsDrawer({
                       {comment.resolved ? (
                         <>
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>已解决</span>
+                          <span>{t("comments.resolvedBadge")}</span>
                         </>
                       ) : (
                         <>
                           <Circle className="w-3.5 h-3.5" />
-                          <span>{isToggling ? "处理中..." : "标记已解决"}</span>
+                          <span>{isToggling ? t("comments.resolving") : t("comments.markResolved")}</span>
                         </>
                       )}
                     </button>
@@ -436,7 +432,7 @@ export default function TaskCommentsDrawer({
 
                   {/* Footer timestamp */}
                   <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
-                    <span>{new Date(comment.created_at).toLocaleString("zh-CN")}</span>
+                    <span>{formatDateTime(comment.created_at)}</span>
                     {comment.resolved && canToggleResolve && (
                       <button
                         type="button"
@@ -444,7 +440,7 @@ export default function TaskCommentsDrawer({
                         onClick={() => handleToggleResolved(comment)}
                         className="text-slate-500 hover:text-indigo-600 hover:underline disabled:opacity-50"
                       >
-                        重新打开
+                        {t("comments.reopen")}
                       </button>
                     )}
                   </div>
@@ -462,29 +458,29 @@ export default function TaskCommentsDrawer({
         >
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-700">选择留言类型</span>
-              <span className="text-[11px] text-slate-400">当前以「本人网页操作」身份发言</span>
+              <span className="text-xs font-medium text-slate-700">{t("comments.selectType")}</span>
+              <span className="text-[11px] text-slate-400">{t("comments.postingAs")}</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {COMMENT_TYPES.map((t) => {
-                const meta = COMMENT_TYPE_META[t];
-                const active = commentType === t;
+              {COMMENT_TYPES.map((ct) => {
+                const meta = getCommentTypeMeta(ct);
+                const active = commentType === ct;
                 return (
                   <button
-                    key={t}
+                    key={ct}
                     type="button"
-                    onClick={() => setCommentType(t)}
+                    onClick={() => setCommentType(ct)}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border font-medium transition ${
                       active ? meta.activeColor : `${meta.color} hover:opacity-90`
                     }`}
                   >
-                    {renderTypeIcon(t)}
+                    {renderTypeIcon(ct)}
                     {meta.label}
                   </button>
                 );
               })}
             </div>
-            <p className="text-[11px] text-slate-500">{COMMENT_TYPE_META[commentType].hint}</p>
+            <p className="text-[11px] text-slate-500">{getCommentTypeMeta(commentType).hint}</p>
           </div>
 
           <div>
@@ -501,23 +497,21 @@ export default function TaskCommentsDrawer({
                 }
               }}
               placeholder={
-                canRead ? placeholderByType[commentType] : "当前账号无 task:read 权限，无法发表留言"
+                canRead ? placeholderByType[commentType] : t("comments.noPermissionPlaceholder")
               }
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 disabled:bg-slate-100"
             />
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-slate-400">
-              发表后将实时通知项目成员与订阅该事件的协作 Agent
-            </span>
+            <span className="text-[11px] text-slate-400">{t("comments.notifyHint")}</span>
             <button
               type="submit"
               disabled={!canRead || submitting || !content.trim()}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
-              {submitting ? "发送中..." : "发表留言"}
+              {submitting ? t("comments.sending") : t("comments.send")}
             </button>
           </div>
         </form>

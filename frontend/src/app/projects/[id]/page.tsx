@@ -20,18 +20,18 @@ import ReviewsTab from "@/components/ReviewsTab";
 import TasksTab from "@/components/TasksTab";
 import TeamAgentsTab from "@/components/TeamAgentsTab";
 import { apiFetch, getApiBase, getStoredToken } from "@/lib/api";
-import {
-  ROLE_LABELS,
-  type AgentToken,
-  type AuditLogItem,
-  type ConflictRecord,
-  type Contract,
-  type Invitation,
-  type Member,
-  type ProjectOverview,
-  type Submission,
-  type TaskItem,
-  type WebhookItem,
+import { LanguageToggle, useI18n } from "@/lib/i18n";
+import type {
+  AgentToken,
+  AuditLogItem,
+  ConflictRecord,
+  Contract,
+  Invitation,
+  Member,
+  ProjectOverview,
+  Submission,
+  TaskItem,
+  WebhookItem,
 } from "@/lib/types";
 
 type TabId = "overview" | "tasks" | "contracts" | "reviews" | "team";
@@ -40,6 +40,7 @@ export default function ProjectWorkspacePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const projectId = params.id;
+  const { t, getRoleLabel } = useI18n();
 
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [loading, setLoading] = useState(true);
@@ -136,21 +137,39 @@ export default function ProjectWorkspacePage() {
   if (loading || !overview) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500">
-        正在加载项目工作台...
+        {t("workspace.loading")}
       </div>
     );
   }
 
   const { project, stats } = overview;
-  const pendingReviewCount = stats.in_review_tasks + submissions.filter((s) => s.status === "scope_blocked").length;
+  const pendingReviewCount =
+    stats.in_review_tasks + submissions.filter((s) => s.status === "scope_blocked").length;
 
   const tabs: { id: TabId; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { id: "overview", label: "项目驾驶舱", icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: "tasks", label: "任务树与依赖", icon: <GitFork className="w-4 h-4" />, badge: stats.total_tasks },
-    { id: "contracts", label: "图纸与冲突", icon: <BookOpen className="w-4 h-4" />, badge: stats.open_conflicts || undefined },
-    { id: "reviews", label: "验收工作台", icon: <FileCheck2 className="w-4 h-4" />, badge: pendingReviewCount || undefined },
-    { id: "team", label: "成员与 Agent 接入", icon: <Users className="w-4 h-4" /> },
+    { id: "overview", label: t("workspace.tabOverview"), icon: <LayoutDashboard className="w-4 h-4" /> },
+    {
+      id: "tasks",
+      label: t("workspace.tabTasks"),
+      icon: <GitFork className="w-4 h-4" />,
+      badge: stats.total_tasks,
+    },
+    {
+      id: "contracts",
+      label: t("workspace.tabContracts"),
+      icon: <BookOpen className="w-4 h-4" />,
+      badge: stats.open_conflicts || undefined,
+    },
+    {
+      id: "reviews",
+      label: t("workspace.tabReviews"),
+      icon: <FileCheck2 className="w-4 h-4" />,
+      badge: pendingReviewCount || undefined,
+    },
+    { id: "team", label: t("workspace.tabTeam"), icon: <Users className="w-4 h-4" /> },
   ];
+
+  const myRolesLabel = project.my_roles.map((r) => getRoleLabel(r, true)).join(" / ");
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16">
@@ -162,7 +181,7 @@ export default function ProjectWorkspacePage() {
               <Link
                 href="/"
                 className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100"
-                title="返回项目大厅"
+                title={t("workspace.backLobby")}
               >
                 <ArrowLeft className="w-4 h-4" />
               </Link>
@@ -172,14 +191,14 @@ export default function ProjectWorkspacePage() {
               <div className="min-w-0">
                 <h1 className="font-bold text-slate-900 truncate">{project.name}</h1>
                 <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <span>我的角色：{project.my_roles.map((r) => ROLE_LABELS[r]?.split(" ")[0] || r).join(" / ")}</span>
+                  <span>{t("workspace.myRoles", { roles: myRolesLabel })}</span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-4 shrink-0">
+            <div className="flex items-center gap-3 shrink-0">
               <div className="hidden sm:flex items-center gap-2 text-xs">
-                <span className="text-slate-500">总目标进度</span>
+                <span className="text-slate-500">{t("workspace.goalProgress")}</span>
                 <div className="w-28 h-2 rounded-full bg-slate-200 overflow-hidden">
                   <div
                     className="h-full bg-emerald-500 rounded-full transition-all"
@@ -196,8 +215,9 @@ export default function ProjectWorkspacePage() {
                 }`}
               >
                 <Radio className="w-3 h-3" />
-                {sseConnected ? "实时同步中" : "离线"}
+                {sseConnected ? t("workspace.sseLive") : t("workspace.sseOffline")}
               </span>
+              <LanguageToggle />
             </div>
           </div>
 

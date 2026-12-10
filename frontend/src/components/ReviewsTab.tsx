@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { apiFetch, getApiBase } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
 import type { Project, Submission, TaskItem, VerificationMetadata } from "@/lib/types";
 
 interface Props {
@@ -27,17 +28,12 @@ interface Props {
   onRefresh: () => Promise<void>;
 }
 
-function formatVerifiedAt(value?: string | null): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN");
-}
-
 function hasVerificationMetadata(meta?: VerificationMetadata | null): meta is VerificationMetadata {
   return Boolean(meta && Object.keys(meta).length > 0);
 }
 
 function VerificationBadges({ submission }: { submission: Submission }) {
+  const { t } = useI18n();
   const isCliVerified = submission.verification_source === "cli_verified";
   const meta = submission.verification_metadata;
   const testPassed = meta?.test_passed;
@@ -48,26 +44,28 @@ function VerificationBadges({ submission }: { submission: Submission }) {
       {isCliVerified ? (
         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
           <ShieldCheck className="w-3.5 h-3.5" />
-          CLI 实测验真
+          {t("reviews.cliVerified")}
         </span>
       ) : (
         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-medium">
           <FileText className="w-3 h-3" />
-          手动上报
+          {t("reviews.selfReported")}
         </span>
       )}
 
       {isCliVerified && testPassed === true && (
         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-800 border border-emerald-200 font-medium">
           <CheckCircle2 className="w-3 h-3" />
-          测试通过{exitCode !== null ? ` · exit ${exitCode}` : ""}
+          {t("reviews.testsPassed")}
+          {exitCode !== null ? ` · exit ${exitCode}` : ""}
         </span>
       )}
 
       {isCliVerified && testPassed === false && (
         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-medium">
           <XCircle className="w-3 h-3" />
-          测试失败{exitCode !== null ? ` · exit ${exitCode}` : ""}
+          {t("reviews.testsFailed")}
+          {exitCode !== null ? ` · exit ${exitCode}` : ""}
         </span>
       )}
     </div>
@@ -75,14 +73,18 @@ function VerificationBadges({ submission }: { submission: Submission }) {
 }
 
 function VerificationEvidenceCard({ submission }: { submission: Submission }) {
+  const { t, formatDateTime } = useI18n();
   const meta = submission.verification_metadata;
   if (!hasVerificationMetadata(meta)) return null;
 
   const isCliVerified = submission.verification_source === "cli_verified";
-  const verifiedTime = formatVerifiedAt(meta.verified_at);
+  const verifiedTime = meta.verified_at ? formatDateTime(meta.verified_at) : null;
   const diffFilesCount = typeof meta.diff_files_count === "number" ? meta.diff_files_count : null;
   const testExitCode = typeof meta.test_exit_code === "number" ? meta.test_exit_code : null;
-  const outputTail = typeof meta.test_output_tail === "string" && meta.test_output_tail.trim() ? meta.test_output_tail : null;
+  const outputTail =
+    typeof meta.test_output_tail === "string" && meta.test_output_tail.trim()
+      ? meta.test_output_tail
+      : null;
   const outputLineCount = outputTail ? outputTail.split(/\r?\n/).length : 0;
 
   return (
@@ -94,7 +96,7 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-semibold text-slate-800">
           <ShieldCheck className={`w-4 h-4 ${isCliVerified ? "text-emerald-600" : "text-slate-500"}`} />
-          <span>实测验真证据</span>
+          <span>{t("reviews.evidenceTitle")}</span>
           {meta.cli_version && (
             <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono font-normal">
               coop-cli v{meta.cli_version}
@@ -112,7 +114,7 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600">
         {meta.base_ref && (
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-slate-500">对比基准：</span>
+            <span className="text-slate-500">{t("reviews.baseRef")}</span>
             <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono">{meta.base_ref}</code>
           </div>
         )}
@@ -140,7 +142,7 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
             <div className="flex flex-wrap items-center gap-1.5">
               {diffFilesCount !== null && (
                 <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
-                  {diffFilesCount} 个改动文件
+                  {t("reviews.diffFilesCount", { count: diffFilesCount })}
                 </span>
               )}
               {meta.diff_stat && <code className="font-mono text-slate-700">{meta.diff_stat}</code>}
@@ -171,9 +173,11 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
           <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-900 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5">
               <Terminal className="w-3.5 h-3.5 text-emerald-400" />
-              测试尾部输出日志（点击展开 / 收起）
+              {t("reviews.outputTailSummary")}
             </span>
-            <span className="text-[11px] text-slate-400 font-mono">{outputLineCount} 行</span>
+            <span className="text-[11px] text-slate-400 font-mono">
+              {t("reviews.outputLines", { count: outputLineCount })}
+            </span>
           </summary>
           <pre className="border-t border-slate-800 px-3 py-2.5 text-[11px] leading-relaxed font-mono text-emerald-200 whitespace-pre-wrap break-all max-h-64 overflow-y-auto">
             {outputTail}
@@ -185,13 +189,14 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
 }
 
 export default function ReviewsTab({ project, tasks, submissions, onRefresh }: Props) {
+  const { t } = useI18n();
   const canWaive = project.my_permissions.includes("task:waive_scope");
   const canReview =
     project.my_permissions.includes("task:review") || project.my_permissions.includes("task:approve");
 
-  const taskMap = new Map(tasks.map((t) => [t.id, t]));
+  const taskMap = new Map(tasks.map((tItem) => [tItem.id, tItem]));
   const scopeBlockedSubs = submissions.filter((s) => s.status === "scope_blocked");
-  const inReviewTasks = tasks.filter((t) => t.status === "in_review");
+  const inReviewTasks = tasks.filter((tItem) => tItem.status === "in_review");
 
   const [waiveTarget, setWaiveTarget] = useState<Submission | null>(null);
   const [waiveReason, setWaiveReason] = useState("");
@@ -221,10 +226,10 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
       });
       setWaiveTarget(null);
       setWaiveReason("");
-      setFeedback({ type: "ok", msg: "已特批豁免越界修改，该任务已进入待验收队列" });
+      setFeedback({ type: "ok", msg: t("reviews.waiveOk") });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "豁免失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("reviews.waiveFailed") });
     }
   }
 
@@ -244,11 +249,11 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
       setReviewTaskTarget(null);
       setFeedback({
         type: "ok",
-        msg: decision === "approve" ? "验收通过！下游依赖与父任务进度已自动更新。" : "已打回任务并通知执行方修改。",
+        msg: decision === "approve" ? t("reviews.approveOk") : t("reviews.rejectOk"),
       });
       await onRefresh();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "评审提交失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("reviews.reviewFailed") });
     }
   }
 
@@ -271,17 +276,17 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
         <div className="space-y-3">
           <h2 className="text-base font-bold text-rose-700 flex items-center gap-2">
             <ShieldAlert className="w-5 h-5" />
-            越界修改拦截队列（需回退或 PM 特批豁免）
+            {t("reviews.blockedQueueTitle")}
           </h2>
           {scopeBlockedSubs.map((sub) => {
-            const t = taskMap.get(sub.task_id);
+            const matchedTask = taskMap.get(sub.task_id);
             return (
               <div key={sub.id} className="bg-rose-50/60 rounded-2xl border border-rose-200 p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-slate-900">{t?.title || sub.task_id}</span>
+                    <span className="font-bold text-slate-900">{matchedTask?.title || sub.task_id}</span>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-medium">
-                      越界已拦截
+                      {t("reviews.scopeBlockedBadge")}
                     </span>
                     <VerificationBadges submission={sub} />
                   </div>
@@ -293,13 +298,13 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                       }}
                       className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700"
                     >
-                      PM 特批豁免并放行验收
+                      {t("reviews.waiveBtn")}
                     </button>
                   )}
                 </div>
                 <p className="text-sm text-slate-700">{sub.summary}</p>
                 <div className="text-xs">
-                  <span className="font-semibold text-rose-700">越界路径/标签：</span>
+                  <span className="font-semibold text-rose-700">{t("reviews.outOfBoundsPaths")}</span>
                   {sub.out_of_bounds_scopes.map((s) => (
                     <span key={s} className="ml-1.5 px-2 py-0.5 rounded bg-rose-100 font-mono text-rose-800">
                       {s}
@@ -317,12 +322,12 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
       <div className="space-y-4">
         <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
           <FileCheck2 className="w-5 h-5 text-purple-600" />
-          待验收任务队列（{inReviewTasks.length}）
+          {t("reviews.pendingQueueTitle", { count: inReviewTasks.length })}
         </h2>
 
         {inReviewTasks.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-            目前没有待验收的交付物。
+            {t("reviews.emptyPending")}
           </div>
         ) : (
           inReviewTasks.map((task) => {
@@ -335,17 +340,19 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                       <h3 className="text-base font-bold text-slate-900">{task.title}</h3>
                       {!task.is_leaf && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                          父任务集成验收
+                          {t("reviews.parentIntegrationBadge")}
                         </span>
                       )}
                       {latestSub?.status === "pre_approved" && (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                          Agent 已预审通过 · 等待人类终审
+                          {t("reviews.preApprovedBadge")}
                         </span>
                       )}
                     </div>
                     {task.goal_alignment && (
-                      <p className="text-xs text-slate-500 mt-1">服务目标：{task.goal_alignment}</p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        {t("reviews.goalAlignment", { goal: task.goal_alignment })}
+                      </p>
                     )}
                   </div>
                   {canReview && (
@@ -353,7 +360,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                       onClick={() => openReviewModal(task)}
                       className="px-4 py-2 text-xs font-medium rounded-lg bg-purple-600 text-white hover:bg-purple-700"
                     >
-                      逐条核对验收清单
+                      {t("reviews.openChecklistBtn")}
                     </button>
                   )}
                 </div>
@@ -361,18 +368,30 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                 {latestSub && (
                   <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-semibold text-slate-800">交付摘要：{latestSub.summary}</div>
+                      <div className="font-semibold text-slate-800">
+                        {t("reviews.deliverySummary", { summary: latestSub.summary })}
+                      </div>
                       <VerificationBadges submission={latestSub} />
                     </div>
                     {latestSub.waiver_reason && (
                       <div className="flex items-center gap-1.5 text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        <span>含 PM 豁免越界：{latestSub.waiver_reason}</span>
+                        <span>{t("reviews.waivedNote", { reason: latestSub.waiver_reason })}</span>
                       </div>
                     )}
                     <div className="flex flex-wrap gap-3 text-slate-600">
-                      {latestSub.git_branch && <span>分支：<code className="font-mono">{latestSub.git_branch}</code></span>}
-                      {latestSub.git_commit_sha && <span>Commit：<code className="font-mono">{latestSub.git_commit_sha.slice(0, 10)}</code></span>}
+                      {latestSub.git_branch && (
+                        <span>
+                          {t("reviews.branchLabel")}
+                          <code className="font-mono">{latestSub.git_branch}</code>
+                        </span>
+                      )}
+                      {latestSub.git_commit_sha && (
+                        <span>
+                          {t("reviews.commitLabel")}
+                          <code className="font-mono">{latestSub.git_commit_sha.slice(0, 10)}</code>
+                        </span>
+                      )}
                       {latestSub.pr_url && (
                         <a
                           href={latestSub.pr_url}
@@ -380,14 +399,14 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-indigo-600 hover:underline"
                         >
-                          查看 PR <ExternalLink className="w-3 h-3" />
+                          {t("reviews.viewPr")} <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
                     </div>
                     <VerificationEvidenceCard submission={latestSub} />
                     {latestSub.changed_scopes.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-slate-500">改动清单：</span>
+                        <span className="text-slate-500">{t("reviews.changedListLabel")}</span>
                         {latestSub.changed_scopes.map((s) => (
                           <span key={s} className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono">
                             {s}
@@ -427,17 +446,18 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
       {waiveTarget && (
         <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
           <form onSubmit={handleWaive} className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-base font-bold text-slate-900">PM 特批豁免越界修改</h3>
+            <h3 className="text-base font-bold text-slate-900">{t("reviews.waiveModalTitle")}</h3>
             <p className="text-xs text-slate-600">
-              越界路径：<span className="font-mono text-rose-700">{waiveTarget.out_of_bounds_scopes.join(", ")}</span>
-              。确认此改动不会影响其他并行任务后，请填写豁免理由（永久写入审计日志）。
+              {t("reviews.waiveModalDescPrefix")}
+              <span className="font-mono text-rose-700">{waiveTarget.out_of_bounds_scopes.join(", ")}</span>
+              {t("reviews.waiveModalDescSuffix")}
             </p>
             <textarea
               required
               rows={3}
               value={waiveReason}
               onChange={(e) => setWaiveReason(e.target.value)}
-              placeholder="例如：该公共配置文件新增字段经核对无冲突，批准放行"
+              placeholder={t("reviews.waiveReasonPlaceholder")}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
             <div className="flex justify-end gap-2">
@@ -446,13 +466,13 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                 onClick={() => setWaiveTarget(null)}
                 className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600"
               >
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
                 className="px-4 py-1.5 text-sm rounded-lg bg-amber-600 text-white font-medium hover:bg-amber-700"
               >
-                确认豁免并放行
+                {t("reviews.waiveConfirmBtn")}
               </button>
             </div>
           </form>
@@ -463,9 +483,11 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
       {reviewTaskTarget && (
         <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 my-8">
-            <h3 className="text-base font-bold text-slate-900">验收核对：{reviewTaskTarget.title}</h3>
+            <h3 className="text-base font-bold text-slate-900">
+              {t("reviews.reviewModalTitle", { title: reviewTaskTarget.title })}
+            </h3>
             {reviewTaskTarget.acceptance_criteria.length === 0 ? (
-              <p className="text-xs text-slate-500">该任务未配置明细验收条，可直接通过或打回。</p>
+              <p className="text-xs text-slate-500">{t("reviews.noCriteria")}</p>
             ) : (
               <div className="space-y-3">
                 {reviewTaskTarget.acceptance_criteria.map((c) => (
@@ -485,9 +507,11 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                       <div>
                         <span className="font-semibold text-slate-800">{c.description}</span>
                         <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
-                          {c.type === "automated_evidence" ? "硬证据项" : "评审项"}
+                          {c.type === "automated_evidence"
+                            ? t("reviews.criterionAuto")
+                            : t("reviews.criterionManual")}
                         </span>
-                        {c.required && <span className="ml-1 text-rose-600">*必过</span>}
+                        {c.required && <span className="ml-1 text-rose-600">{t("reviews.criterionRequired")}</span>}
                       </div>
                     </label>
                     <input
@@ -498,7 +522,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                           [c.id]: { passed: prev[c.id]?.passed ?? true, note: e.target.value },
                         }))
                       }
-                      placeholder="可选备注"
+                      placeholder={t("reviews.criterionNotePlaceholder")}
                       className="w-full rounded border border-slate-200 px-2.5 py-1 text-xs"
                     />
                   </div>
@@ -507,12 +531,12 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">验收总评 / 打回修改意见</label>
+              <label className="block text-xs font-medium text-slate-600 mb-1">{t("reviews.commentLabel")}</label>
               <textarea
                 rows={2}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="填写验收意见（若打回请说明具体修改点）"
+                placeholder={t("reviews.commentPlaceholder")}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -523,7 +547,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                 onClick={() => setReviewTaskTarget(null)}
                 className="px-3 py-2 text-xs rounded-lg border border-slate-300 text-slate-600"
               >
-                关闭
+                {t("common.close")}
               </button>
               <div className="flex gap-2">
                 <button
@@ -532,7 +556,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                   className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-medium rounded-lg bg-rose-600 text-white hover:bg-rose-700"
                 >
                   <XCircle className="w-4 h-4" />
-                  打回重做
+                  {t("reviews.rejectBtn")}
                 </button>
                 <button
                   type="button"
@@ -540,7 +564,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                   className="inline-flex items-center gap-1 px-4 py-2 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  验收通过
+                  {t("reviews.approveBtn")}
                 </button>
               </div>
             </div>
