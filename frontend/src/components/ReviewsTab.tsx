@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -12,8 +12,12 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
+  HelpCircle,
+  Lightbulb,
+  Loader2,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Terminal,
   Workflow,
   XCircle,
@@ -21,7 +25,16 @@ import {
 
 import { apiFetch, getApiBase } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import type { Project, Submission, TaskItem, VerificationMetadata } from "@/lib/types";
+import type {
+  AuditCriterionStatus,
+  AuditRunStatus,
+  AuditorConfig,
+  Project,
+  SemanticAuditRun,
+  Submission,
+  TaskItem,
+  VerificationMetadata,
+} from "@/lib/types";
 
 interface Props {
   project: Project;
@@ -299,11 +312,218 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
   );
 }
 
+function getAuditStatusMeta(
+  status: AuditRunStatus,
+  t: ReturnType<typeof useI18n>["t"]
+): { badgeClass: string; label: string } {
+  if (status === "passed") {
+    return {
+      badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      label: t("auditor.statusPassed"),
+    };
+  }
+  if (status === "warning") {
+    return {
+      badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+      label: t("auditor.statusWarning"),
+    };
+  }
+  return {
+    badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+    label: t("auditor.statusError"),
+  };
+}
+
+function getCriterionStatusMeta(
+  status: AuditCriterionStatus,
+  t: ReturnType<typeof useI18n>["t"]
+): { badgeClass: string; label: string } {
+  if (status === "met") {
+    return {
+      badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      label: t("auditor.criterionMet"),
+    };
+  }
+  if (status === "unclear") {
+    return {
+      badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+      label: t("auditor.criterionUnclear"),
+    };
+  }
+  return {
+    badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+    label: t("auditor.criterionMissing"),
+  };
+}
+
+function SemanticPreReviewPanel({
+  submission,
+  auditRun,
+  auditorConfig,
+  canTrigger,
+  running,
+  onRunAudit,
+}: {
+  submission: Submission;
+  auditRun?: SemanticAuditRun;
+  auditorConfig: AuditorConfig | null;
+  canTrigger: boolean;
+  running: boolean;
+  onRunAudit: (submission: Submission) => void;
+}) {
+  const { t, formatDateTime } = useI18n();
+  const auditorDisabled = auditorConfig !== null && !auditorConfig.enabled;
+  const statusMeta = auditRun ? getAuditStatusMeta(auditRun.status, t) : null;
+
+  return (
+    <div className="rounded-xl border border-indigo-200/80 bg-white p-3.5 space-y-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
+            <Sparkles className="w-4 h-4 text-indigo-600" />
+            {t("auditor.reviewPanelTitle")}
+          </span>
+          {auditRun && statusMeta && (
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-medium ${statusMeta.badgeClass}`}>
+              {auditRun.status === "passed" ? (
+                <CheckCircle2 className="w-3 h-3" />
+              ) : auditRun.status === "warning" ? (
+                <AlertTriangle className="w-3 h-3" />
+              ) : (
+                <XCircle className="w-3 h-3" />
+              )}
+              {statusMeta.label}
+            </span>
+          )}
+          {auditRun && (
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+              {auditRun.score !== null
+                ? t("auditor.scoreLabel", { score: auditRun.score })
+                : t("auditor.scoreNA")}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {auditRun && (
+            <span className="text-[11px] text-slate-500 font-mono">
+              {t("auditor.runMeta", {
+                provider: auditRun.provider,
+                model: auditRun.model,
+                latency: auditRun.latency_ms,
+                time: formatDateTime(auditRun.created_at),
+              })}
+            </span>
+          )}
+          {canTrigger && (
+            <button
+              type="button"
+              onClick={() => onRunAudit(submission)}
+              disabled={running || auditorDisabled}
+              title={auditorDisabled ? t("auditor.reviewDisabledHint") : undefined}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
+            >
+              {running ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              {running
+                ? t("auditor.reviewRunningBtn")
+                : auditRun
+                  ? t("auditor.reviewRerunBtn")
+                  : t("auditor.reviewRunBtn")}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!auditRun ? (
+        <p className="text-slate-500">
+          {auditorDisabled ? t("auditor.reviewDisabledHint") : t("auditor.reviewEmptyHint")}
+        </p>
+      ) : (
+        <div className="space-y-2.5">
+          <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-slate-700 leading-relaxed">
+            <span className="font-semibold text-slate-900">{t("auditor.summaryLabel")}</span>
+            {auditRun.summary || t("auditor.noSummary")}
+          </div>
+
+          {auditRun.criteria_checks.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="font-semibold text-slate-800">
+                {t("auditor.criteriaChecksTitle", { count: auditRun.criteria_checks.length })}
+              </div>
+              <div className="space-y-1.5">
+                {auditRun.criteria_checks.map((item, idx) => {
+                  const itemMeta = getCriterionStatusMeta(item.status, t);
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 flex flex-col sm:flex-row sm:items-start justify-between gap-2"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="font-medium text-slate-900">{item.criterion}</div>
+                        {item.note && <div className="text-slate-600">{item.note}</div>}
+                      </div>
+                      <span
+                        className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-medium ${itemMeta.badgeClass}`}
+                      >
+                        {item.status === "met" ? (
+                          <CheckCircle2 className="w-3 h-3" />
+                        ) : item.status === "unclear" ? (
+                          <HelpCircle className="w-3 h-3" />
+                        ) : (
+                          <XCircle className="w-3 h-3" />
+                        )}
+                        {itemMeta.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {auditRun.warnings.length > 0 && (
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 space-y-1">
+              <div className="font-semibold text-amber-800 flex items-center gap-1">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                {t("auditor.warningsTitle", { count: auditRun.warnings.length })}
+              </div>
+              <ul className="list-disc pl-4 space-y-0.5 text-amber-900">
+                {auditRun.warnings.map((w, idx) => (
+                  <li key={idx}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {auditRun.suggestions.length > 0 && (
+            <div className="rounded-lg bg-indigo-50/70 border border-indigo-200 p-2.5 space-y-1">
+              <div className="font-semibold text-indigo-800 flex items-center gap-1">
+                <Lightbulb className="w-3.5 h-3.5" />
+                {t("auditor.suggestionsTitle", { count: auditRun.suggestions.length })}
+              </div>
+              <ul className="list-disc pl-4 space-y-0.5 text-indigo-900">
+                {auditRun.suggestions.map((s, idx) => (
+                  <li key={idx}>{s}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ReviewsTab({ project, tasks, submissions, onRefresh }: Props) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const canWaive = project.my_permissions.includes("task:waive_scope");
   const canReview =
     project.my_permissions.includes("task:review") || project.my_permissions.includes("task:approve");
+  const canRunAudit = project.my_permissions.includes("task:read");
 
   const taskMap = new Map(tasks.map((tItem) => [tItem.id, tItem]));
   const scopeBlockedSubs = submissions.filter((s) => s.status === "scope_blocked");
@@ -315,6 +535,63 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
   const [checklist, setChecklist] = useState<Record<string, { passed: boolean; note: string }>>({});
   const [comment, setComment] = useState("");
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+
+  const [auditorConfig, setAuditorConfig] = useState<AuditorConfig | null>(null);
+  const [latestSubmissionAudits, setLatestSubmissionAudits] = useState<Record<string, SemanticAuditRun>>({});
+  const [auditingSubmissionId, setAuditingSubmissionId] = useState<string | null>(null);
+
+  const submissionIdsKey = useMemo(
+    () => submissions.map((s) => s.id).join(","),
+    [submissions]
+  );
+
+  const loadSubmissionAudits = useCallback(async () => {
+    try {
+      const [cfg, runs] = await Promise.all([
+        apiFetch<AuditorConfig>(`/api/v1/projects/${project.id}/auditor/config`),
+        apiFetch<SemanticAuditRun[]>(
+          `/api/v1/projects/${project.id}/auditor/runs?target_type=submission_review&limit=200`
+        ),
+      ]);
+      setAuditorConfig(cfg);
+      const map: Record<string, SemanticAuditRun> = {};
+      for (const run of runs) {
+        if (!map[run.target_id]) {
+          map[run.target_id] = run;
+        }
+      }
+      setLatestSubmissionAudits(map);
+    } catch {
+      // Fail-open: never block review queue rendering when auditor data is unavailable
+    }
+  }, [project.id]);
+
+  useEffect(() => {
+    void loadSubmissionAudits();
+  }, [loadSubmissionAudits, submissionIdsKey]);
+
+  async function handleRunSubmissionAudit(submission: Submission) {
+    setFeedback(null);
+    setAuditingSubmissionId(submission.id);
+    try {
+      const run = await apiFetch<SemanticAuditRun>(
+        `/api/v1/projects/${project.id}/submissions/${submission.id}/semantic-audit`,
+        {
+          method: "POST",
+          body: JSON.stringify({ lang: locale }),
+        }
+      );
+      setLatestSubmissionAudits((prev) => ({ ...prev, [submission.id]: run }));
+      setFeedback({ type: "ok", msg: t("auditor.reviewRunOk") });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        msg: err instanceof Error ? err.message : t("auditor.reviewRunFailed"),
+      });
+    } finally {
+      setAuditingSubmissionId((prev) => (prev === submission.id ? null : prev));
+    }
+  }
 
   function openReviewModal(task: TaskItem) {
     setReviewTaskTarget(task);
@@ -423,6 +700,14 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                   ))}
                 </div>
                 <VerificationEvidenceCard submission={sub} />
+                <SemanticPreReviewPanel
+                  submission={sub}
+                  auditRun={latestSubmissionAudits[sub.id]}
+                  auditorConfig={auditorConfig}
+                  canTrigger={canRunAudit}
+                  running={auditingSubmissionId === sub.id}
+                  onRunAudit={handleRunSubmissionAudit}
+                />
               </div>
             );
           })}
@@ -515,6 +800,14 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                       )}
                     </div>
                     <VerificationEvidenceCard submission={latestSub} />
+                    <SemanticPreReviewPanel
+                      submission={latestSub}
+                      auditRun={latestSubmissionAudits[latestSub.id]}
+                      auditorConfig={auditorConfig}
+                      canTrigger={canRunAudit}
+                      running={auditingSubmissionId === latestSub.id}
+                      onRunAudit={handleRunSubmissionAudit}
+                    />
                     {latestSub.changed_scopes.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="text-slate-500">{t("reviews.changedListLabel")}</span>

@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 
+import SemanticAuditorCard from "@/components/SemanticAuditorCard";
 import { apiFetch } from "@/lib/api";
 import { type Locale, useI18n } from "@/lib/i18n";
 import { MESSAGES, type TranslationKey } from "@/lib/messages";
@@ -660,6 +661,9 @@ export default function OverviewTab({ overview, auditLogs, onRefresh }: Props) {
           </div>
         )}
       </div>
+
+      {/* BYOK Semantic Auditor Configuration */}
+      <SemanticAuditorCard project={project} />
 
       {/* Audit Timeline */}
       <div className="bg-white rounded-2xl border border-slate-200 p-6">

@@ -1,11 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   GitBranch,
+  Lightbulb,
   Link2,
   ListTree,
+  Loader2,
   Lock,
   MessageSquare,
   Network,
@@ -13,9 +18,11 @@ import {
   Plus,
   Send,
   ShieldCheck,
+  Sparkles,
   Split,
   Unlock,
   Upload,
+  XCircle,
 } from "lucide-react";
 
 import TaskCommentsDrawer from "@/components/TaskCommentsDrawer";
@@ -24,10 +31,13 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type {
   AcceptanceCriterion,
+  AuditRunStatus,
+  AuditorConfig,
   ConflictCheckResult,
   ConflictDetail,
   Member,
   Project,
+  SemanticAuditRun,
   TaskItem,
 } from "@/lib/types";
 
@@ -40,7 +50,7 @@ interface Props {
 }
 
 export default function TasksTab({ project, tasks, members, onRefresh, refreshTick = 0 }: Props) {
-  const { locale, t, getStatusMeta, formatConflictMessage } = useI18n();
+  const { locale, t, formatDateTime, getStatusMeta, formatConflictMessage } = useI18n();
 
   const canDraft = project.my_permissions.includes("task:draft") || project.my_permissions.includes("task:manage");
   const canManage = project.my_permissions.includes("task:manage");
@@ -48,6 +58,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
   const canClaim = project.my_permissions.includes("task:claim");
   const canSubmit = project.my_permissions.includes("task:submit");
   const canRelease = project.my_permissions.includes("task:release_lease");
+  const canReadTask = project.my_permissions.includes("task:read");
 
   const memberMap = new Map(members.map((m) => [m.user_id, m.display_name]));
   const taskMap = new Map(tasks.map((tItem) => [tItem.id, tItem]));
@@ -83,6 +94,84 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
   // Task Comments Drawer
   const [discussionTaskId, setDiscussionTaskId] = useState<string | null>(null);
   const discussionTask = discussionTaskId ? taskMap.get(discussionTaskId) ?? null : null;
+
+  // Semantic Auditor state
+  const [auditorConfig, setAuditorConfig] = useState<AuditorConfig | null>(null);
+  const [latestAudits, setLatestAudits] = useState<Record<string, SemanticAuditRun>>({});
+  const [auditingTaskId, setAuditingTaskId] = useState<string | null>(null);
+  const [expandedAuditIds, setExpandedAuditIds] = useState<Record<string, boolean>>({});
+
+  const loadSemanticAudits = useCallback(async () => {
+    try {
+      const [cfg, runs] = await Promise.all([
+        apiFetch<AuditorConfig>(`/api/v1/projects/${project.id}/auditor/config`),
+        apiFetch<SemanticAuditRun[]>(
+          `/api/v1/projects/${project.id}/auditor/runs?target_type=task_alignment&limit=200`
+        ),
+      ]);
+      setAuditorConfig(cfg);
+      const map: Record<string, SemanticAuditRun> = {};
+      for (const run of runs) {
+        if (!map[run.target_id]) {
+          map[run.target_id] = run;
+        }
+      }
+      setLatestAudits(map);
+    } catch {
+      // Fail-open: never block task tree rendering when auditor data is unavailable
+    }
+  }, [project.id]);
+
+  useEffect(() => {
+    void loadSemanticAudits();
+  }, [loadSemanticAudits, refreshTick]);
+
+  async function handleRunTaskAudit(task: TaskItem) {
+    setFeedback(null);
+    setAuditingTaskId(task.id);
+    try {
+      const run = await apiFetch<SemanticAuditRun>(
+        `/api/v1/projects/${project.id}/tasks/${task.id}/semantic-audit`,
+        {
+          method: "POST",
+          body: JSON.stringify({ lang: locale }),
+        }
+      );
+      setLatestAudits((prev) => ({ ...prev, [task.id]: run }));
+      setExpandedAuditIds((prev) => ({ ...prev, [task.id]: true }));
+      setFeedback({ type: "ok", msg: t("auditor.taskAuditOk", { title: task.title }) });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        msg: err instanceof Error ? err.message : t("auditor.taskAuditFailed"),
+      });
+    } finally {
+      setAuditingTaskId((prev) => (prev === task.id ? null : prev));
+    }
+  }
+
+  function toggleAuditExpand(taskId: string) {
+    setExpandedAuditIds((prev) => ({ ...prev, [taskId]: !prev[taskId] }));
+  }
+
+  function getAuditBadgeStyle(status: AuditRunStatus): { badgeClass: string; label: string } {
+    if (status === "passed") {
+      return {
+        badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100",
+        label: t("auditor.statusPassed"),
+      };
+    }
+    if (status === "warning") {
+      return {
+        badgeClass: "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100",
+        label: t("auditor.statusWarning"),
+      };
+    }
+    return {
+      badgeClass: "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100",
+      label: t("auditor.statusError"),
+    };
+  }
 
   function openCreateModal(parent: TaskItem | null) {
     setCreateModalParent(parent ?? "root");
@@ -309,6 +398,11 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
   function renderTaskNode(task: TaskItem, depth: number): React.ReactNode {
     const children = tasks.filter((tItem) => tItem.parent_id === task.id);
     const meta = getStatusMeta(task.status);
+    const latestAudit = latestAudits[task.id];
+    const isAuditExpanded = Boolean(expandedAuditIds[task.id]);
+    const isAuditing = auditingTaskId === task.id;
+    const auditorDisabled = auditorConfig !== null && !auditorConfig.enabled;
+    const auditBadge = latestAudit ? getAuditBadgeStyle(latestAudit.status) : null;
 
     return (
       <div key={task.id} className={depth > 0 ? "ml-6 pl-4 border-l-2 border-slate-200 mt-2.5" : "mt-3"}>
@@ -333,6 +427,33 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                   <span className="px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-700 font-medium">
                     {t("tasks.leaseExpired")}
                   </span>
+                )}
+                {latestAudit && auditBadge && (
+                  <button
+                    type="button"
+                    onClick={() => toggleAuditExpand(task.id)}
+                    title={isAuditExpanded ? t("auditor.collapseDetails") : t("auditor.expandDetails")}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border font-medium transition ${auditBadge.badgeClass}`}
+                  >
+                    {latestAudit.status === "passed" ? (
+                      <CheckCircle2 className="w-3 h-3" />
+                    ) : latestAudit.status === "warning" ? (
+                      <AlertTriangle className="w-3 h-3" />
+                    ) : (
+                      <XCircle className="w-3 h-3" />
+                    )}
+                    <span>
+                      {t("auditor.taskBadgeLabel")}: {auditBadge.label}
+                    </span>
+                    {latestAudit.score !== null && (
+                      <span className="font-mono">· {t("auditor.scoreLabel", { score: latestAudit.score })}</span>
+                    )}
+                    {isAuditExpanded ? (
+                      <ChevronUp className="w-3 h-3" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3" />
+                    )}
+                  </button>
                 )}
                 <h3 className="font-bold text-slate-900 text-sm">{task.title}</h3>
               </div>
@@ -383,10 +504,75 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                   {task.acceptance_criteria.map((c) => c.description).join(" · ")}
                 </div>
               )}
+
+              {latestAudit && isAuditExpanded && (
+                <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span className="font-semibold text-slate-700 flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                      {t("auditor.taskBadgeLabel")}
+                    </span>
+                    <span className="font-mono">
+                      {t("auditor.runMeta", {
+                        provider: latestAudit.provider,
+                        model: latestAudit.model,
+                        latency: latestAudit.latency_ms,
+                        time: formatDateTime(latestAudit.created_at),
+                      })}
+                    </span>
+                  </div>
+                  <p className="text-slate-700 leading-relaxed">
+                    <span className="font-semibold">{t("auditor.summaryLabel")}</span>
+                    {latestAudit.summary || t("auditor.noSummary")}
+                  </p>
+                  {latestAudit.warnings.length > 0 && (
+                    <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 space-y-1">
+                      <div className="font-semibold text-amber-800 flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        {t("auditor.warningsTitle", { count: latestAudit.warnings.length })}
+                      </div>
+                      <ul className="list-disc pl-4 space-y-0.5 text-amber-900">
+                        {latestAudit.warnings.map((w, idx) => (
+                          <li key={idx}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {latestAudit.suggestions.length > 0 && (
+                    <div className="rounded-lg bg-indigo-50/70 border border-indigo-200 p-2.5 space-y-1">
+                      <div className="font-semibold text-indigo-800 flex items-center gap-1">
+                        <Lightbulb className="w-3.5 h-3.5" />
+                        {t("auditor.suggestionsTitle", { count: latestAudit.suggestions.length })}
+                      </div>
+                      <ul className="list-disc pl-4 space-y-0.5 text-indigo-900">
+                        {latestAudit.suggestions.map((s, idx) => (
+                          <li key={idx}>{s}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Action buttons */}
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {canReadTask && (
+                <button
+                  type="button"
+                  onClick={() => void handleRunTaskAudit(task)}
+                  disabled={isAuditing || auditorDisabled}
+                  title={auditorDisabled ? t("auditor.taskAuditDisabledHint") : t("auditor.taskCheckBtn")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-purple-200 bg-purple-50/70 text-purple-700 font-medium hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                >
+                  {isAuditing ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  {isAuditing ? t("auditor.taskCheckingBtn") : t("auditor.taskCheckBtn")}
+                </button>
+              )}
               <button
                 onClick={() => setDiscussionTaskId(task.id)}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 font-medium hover:bg-indigo-100 transition"
