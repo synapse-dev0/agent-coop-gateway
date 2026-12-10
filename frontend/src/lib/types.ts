@@ -177,7 +177,9 @@ export interface ConflictRecord {
   resolved_at: string | null;
 }
 
-export type VerificationSource = "self_reported" | "cli_verified";
+export type VerificationSource = "self_reported" | "cli_verified" | "ci_verified";
+
+export type CiStatus = "passed" | "failed" | "pending";
 
 export interface VerificationMetadata {
   cli_version?: string | null;
@@ -191,6 +193,14 @@ export interface VerificationMetadata {
   test_passed?: boolean | null;
   test_output_tail?: string | null;
   verified_at?: string | null;
+  ci_provider?: string | null;
+  pr_number?: number | null;
+  pr_title?: string | null;
+  pr_state?: string | null;
+  ci_status?: CiStatus | null;
+  ci_run_url?: string | null;
+  workflow_name?: string | null;
+  repo_full_name?: string | null;
   [key: string]: unknown;
 }
 
@@ -227,6 +237,32 @@ export interface WebhookItem {
   events: string[];
   is_active: boolean;
   created_at: string;
+}
+
+export interface GitIntegration {
+  id: string;
+  project_id: string;
+  provider: string;
+  repo_full_name: string;
+  default_base_branch: string;
+  is_active: boolean;
+  auto_create_submission: boolean;
+  webhook_url: string;
+  webhook_secret_preview: string;
+  raw_webhook_secret?: string | null;
+  github_actions_yaml: string;
+  last_delivery_at: string | null;
+  last_event_summary: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GitIntegrationUpsertPayload {
+  repo_full_name: string;
+  default_base_branch: string;
+  is_active: boolean;
+  auto_create_submission: boolean;
+  rotate_secret?: boolean;
 }
 
 export interface AuditLogItem {

@@ -11,9 +11,11 @@ import {
   FileText,
   GitBranch,
   GitCommitHorizontal,
+  GitPullRequest,
   ShieldAlert,
   ShieldCheck,
   Terminal,
+  Workflow,
   XCircle,
 } from "lucide-react";
 
@@ -32,16 +34,27 @@ function hasVerificationMetadata(meta?: VerificationMetadata | null): meta is Ve
   return Boolean(meta && Object.keys(meta).length > 0);
 }
 
+function isSafeHttpUrl(url?: string | null): url is string {
+  return typeof url === "string" && /^https?:\/\//i.test(url.trim());
+}
+
 function VerificationBadges({ submission }: { submission: Submission }) {
   const { t } = useI18n();
+  const isCiVerified = submission.verification_source === "ci_verified";
   const isCliVerified = submission.verification_source === "cli_verified";
   const meta = submission.verification_metadata;
+  const ciStatus = meta?.ci_status ?? null;
   const testPassed = meta?.test_passed;
   const exitCode = typeof meta?.test_exit_code === "number" ? meta.test_exit_code : null;
 
   return (
     <div className="inline-flex flex-wrap items-center gap-1.5">
-      {isCliVerified ? (
+      {isCiVerified ? (
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          {t("reviews.ciVerified")}
+        </span>
+      ) : isCliVerified ? (
         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
           <ShieldCheck className="w-3.5 h-3.5" />
           {t("reviews.cliVerified")}
@@ -53,7 +66,28 @@ function VerificationBadges({ submission }: { submission: Submission }) {
         </span>
       )}
 
-      {isCliVerified && testPassed === true && (
+      {ciStatus === "passed" && (
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-800 border border-emerald-200 font-medium">
+          <CheckCircle2 className="w-3 h-3" />
+          {t("reviews.ciPassed")}
+        </span>
+      )}
+
+      {ciStatus === "failed" && (
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-medium">
+          <XCircle className="w-3 h-3" />
+          {t("reviews.ciFailed")}
+        </span>
+      )}
+
+      {ciStatus === "pending" && (
+        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-medium">
+          <Clock className="w-3 h-3" />
+          {t("reviews.ciPending")}
+        </span>
+      )}
+
+      {(isCliVerified || (isCiVerified && !ciStatus)) && testPassed === true && (
         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-800 border border-emerald-200 font-medium">
           <CheckCircle2 className="w-3 h-3" />
           {t("reviews.testsPassed")}
@@ -61,7 +95,7 @@ function VerificationBadges({ submission }: { submission: Submission }) {
         </span>
       )}
 
-      {isCliVerified && testPassed === false && (
+      {(isCliVerified || (isCiVerified && !ciStatus)) && testPassed === false && (
         <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-medium">
           <XCircle className="w-3 h-3" />
           {t("reviews.testsFailed")}
@@ -77,10 +111,21 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
   const meta = submission.verification_metadata;
   if (!hasVerificationMetadata(meta)) return null;
 
+  const isCiVerified = submission.verification_source === "ci_verified";
   const isCliVerified = submission.verification_source === "cli_verified";
   const verifiedTime = meta.verified_at ? formatDateTime(meta.verified_at) : null;
   const diffFilesCount = typeof meta.diff_files_count === "number" ? meta.diff_files_count : null;
   const testExitCode = typeof meta.test_exit_code === "number" ? meta.test_exit_code : null;
+  const prNumber = typeof meta.pr_number === "number" ? meta.pr_number : null;
+  const prHref = isSafeHttpUrl(submission.pr_url)
+    ? submission.pr_url.trim()
+    : meta.repo_full_name && prNumber !== null
+      ? `https://github.com/${meta.repo_full_name}/pull/${prNumber}`
+      : null;
+  const ciRunHref = isSafeHttpUrl(meta.ci_run_url) ? meta.ci_run_url.trim() : null;
+  const hasCiDetails = Boolean(
+    meta.ci_provider || meta.workflow_name || prNumber !== null || ciRunHref || meta.repo_full_name
+  );
   const outputTail =
     typeof meta.test_output_tail === "string" && meta.test_output_tail.trim()
       ? meta.test_output_tail
@@ -90,16 +135,29 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
   return (
     <div
       className={`rounded-xl border bg-white p-3.5 space-y-2.5 text-xs ${
-        isCliVerified ? "border-emerald-200/80" : "border-slate-200"
+        isCiVerified
+          ? "border-indigo-200/80"
+          : isCliVerified
+            ? "border-emerald-200/80"
+            : "border-slate-200"
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-semibold text-slate-800">
-          <ShieldCheck className={`w-4 h-4 ${isCliVerified ? "text-emerald-600" : "text-slate-500"}`} />
-          <span>{t("reviews.evidenceTitle")}</span>
+        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-800">
+          <ShieldCheck
+            className={`w-4 h-4 ${
+              isCiVerified ? "text-indigo-600" : isCliVerified ? "text-emerald-600" : "text-slate-500"
+            }`}
+          />
+          <span>{isCiVerified ? t("reviews.ciEvidenceTitle") : t("reviews.evidenceTitle")}</span>
           {meta.cli_version && (
             <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono font-normal">
               coop-cli v{meta.cli_version}
+            </span>
+          )}
+          {meta.ci_provider && (
+            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono font-normal">
+              {meta.ci_provider}
             </span>
           )}
         </div>
@@ -112,6 +170,59 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600">
+        {hasCiDetails && (
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-lg bg-indigo-50/60 border border-indigo-200/70 px-2.5 py-2">
+            {meta.ci_provider && (
+              <span className="inline-flex items-center gap-1">
+                <span className="text-slate-500">{t("reviews.ciProviderLabel")}</span>
+                <code className="font-mono text-indigo-800">{meta.ci_provider}</code>
+              </span>
+            )}
+            {meta.repo_full_name && (
+              <span className="inline-flex items-center gap-1">
+                <span className="text-slate-500">{t("reviews.ciRepoLabel")}</span>
+                <code className="font-mono text-slate-800">{meta.repo_full_name}</code>
+              </span>
+            )}
+            {meta.workflow_name && (
+              <span className="inline-flex items-center gap-1">
+                <Workflow className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <span className="text-slate-500">{t("reviews.ciWorkflowLabel")}</span>
+                <code className="font-mono text-slate-800">{meta.workflow_name}</code>
+              </span>
+            )}
+            {prNumber !== null &&
+              (prHref ? (
+                <a
+                  href={prHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-700 font-medium hover:bg-indigo-50"
+                >
+                  <GitPullRequest className="w-3 h-3" />
+                  <span>{t("reviews.ciPrBadge", { number: prNumber })}</span>
+                  {meta.pr_title && <span className="max-w-48 truncate text-slate-600">· {meta.pr_title}</span>}
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-medium">
+                  <GitPullRequest className="w-3 h-3" />
+                  <span>{t("reviews.ciPrBadge", { number: prNumber })}</span>
+                </span>
+              ))}
+            {ciRunHref && (
+              <a
+                href={ciRunHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600 text-white font-medium hover:bg-indigo-700"
+              >
+                <span>{t("reviews.ciViewRun")}</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
+        )}
         {meta.base_ref && (
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-slate-500">{t("reviews.baseRef")}</span>

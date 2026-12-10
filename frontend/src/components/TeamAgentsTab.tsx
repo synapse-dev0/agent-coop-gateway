@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Bell, Bot, Check, Copy, Globe, KeyRound, Plus, Terminal, Trash2, UserPlus, Users } from "lucide-react";
 
 import CliQuickstartCard from "@/components/CliQuickstartCard";
+import GitHubIntegrationCard from "@/components/GitHubIntegrationCard";
 import { apiFetch } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type {
@@ -393,6 +394,9 @@ export default function TeamAgentsTab({
 
       {/* coop-cli Quickstart Card */}
       <CliQuickstartCard project={project} />
+
+      {/* GitHub Repository & CI Gate Integration */}
+      <GitHubIntegrationCard project={project} />
 
       {/* Members & Invitations */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
