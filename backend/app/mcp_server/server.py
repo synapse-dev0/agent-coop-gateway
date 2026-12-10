@@ -6,6 +6,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from sqlalchemy import desc, select
 
 import app.database as database_mod
+from app.api.comments import create_task_comment_service, list_task_comments_service
 from app.api.deps import resolve_agent_token_actor
 from app.domain.tasks import (
     _load_project_graph,
@@ -45,6 +46,8 @@ from app.schemas import (
     EvidenceItem,
     ReviewCreate,
     SubmissionCreate,
+    TaskCommentCreate,
+    TaskCommentType,
     TaskCreate,
     TaskSplitRequest,
 )
@@ -55,6 +58,8 @@ TOOL_REQUIRED_PERMISSIONS: dict[str, set[str]] = {
     "list_contracts": {PERM_CONTRACT_READ},
     "get_task_tree": {PERM_TASK_READ},
     "get_task_detail": {PERM_TASK_READ},
+    "list_task_comments": {PERM_TASK_READ},
+    "add_task_comment": {PERM_TASK_READ},
     "list_ready_tasks": {PERM_TASK_READ},
     "check_conflicts": {PERM_TASK_READ},
     "create_task": {PERM_TASK_MANAGE, PERM_TASK_DRAFT},
@@ -234,6 +239,25 @@ async def get_task_detail(ctx: Context, task_id: str) -> dict[str, Any]:
                 for s in subs
             ],
         }
+
+
+async def list_task_comments(ctx: Context, task_id: str) -> list[dict[str, Any]]:
+    """按时间顺序列出指定任务的留言。"""
+    project, actor = await _resolve_mcp_actor(ctx.headers)
+    async with database_mod.async_session_factory() as db:
+        comments = await list_task_comments_service(db, project.id, actor, task_id)
+        return [comment.model_dump(mode="json") for comment in comments]
+
+
+async def add_task_comment(
+    ctx: Context, task_id: str, content: str, comment_type: TaskCommentType = "discussion"
+) -> dict[str, Any]:
+    """发表任务留言，支持 discussion、blocker、contract_change_request 三种类型。"""
+    project, actor = await _resolve_mcp_actor(ctx.headers)
+    payload = TaskCommentCreate(content=content, comment_type=comment_type)
+    async with database_mod.async_session_factory() as db:
+        comment = await create_task_comment_service(db, project.id, actor, task_id, payload)
+        return comment.model_dump(mode="json")
 
 
 async def list_ready_tasks(ctx: Context) -> list[dict[str, Any]]:
@@ -488,6 +512,8 @@ def build_mcp_server() -> MCPServer:
     srv.add_tool(list_contracts)
     srv.add_tool(get_task_tree)
     srv.add_tool(get_task_detail)
+    srv.add_tool(list_task_comments)
+    srv.add_tool(add_task_comment)
     srv.add_tool(list_ready_tasks)
     srv.add_tool(check_conflicts_tool, name="check_conflicts")
     srv.add_tool(create_task)

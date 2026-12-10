@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from mcp.server.transport_security import TransportSecuritySettings
 
 from app.api.auth import router as auth_router
+from app.api.comments import router as comments_router
 from app.api.demos import router as demos_router
 from app.api.events import router as events_router
 from app.api.projects import router as projects_router
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
     application.include_router(projects_router)
     application.include_router(tokens_router)
     application.include_router(tasks_router)
+    application.include_router(comments_router)
     application.include_router(events_router)
 
     @application.get("/health")
