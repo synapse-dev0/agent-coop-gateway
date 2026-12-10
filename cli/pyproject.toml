@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-coop-cli"
+version = "0.5.0"
+description = "Local worktrees and verified submissions for Agent Coop Gateway"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+coop = "coop_cli.main:main"
+
+[tool.setuptools.packages.find]
+include = ["coop_cli*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

@@ -38,6 +38,7 @@ from app.rbac import (
     ActorContext,
 )
 from app.schemas import (
+    MAX_TEST_OUTPUT_TAIL_LENGTH,
     ConflictCheckResult,
     ConflictDetail,
     ReviewCreate,
@@ -863,6 +864,11 @@ async def submit_deliverable_service(
     changed = _normalize_scopes(payload.changed_scopes)
     oob = find_out_of_bounds_scopes(changed, task.exclusive_scopes or []) if changed else []
 
+    metadata = payload.verification_metadata
+    verification = metadata.model_dump(mode="json", exclude_unset=True) if metadata is not None else None
+    if verification is not None and isinstance(verification.get("test_output_tail"), str):
+        verification["test_output_tail"] = verification["test_output_tail"][-MAX_TEST_OUTPUT_TAIL_LENGTH:]
+
     sub_status = "scope_blocked" if oob else "pending_review"
     sub = TaskSubmission(
         project_id=project.id,
@@ -879,10 +885,13 @@ async def submit_deliverable_service(
         changed_scopes=changed,
         out_of_bounds_scopes=oob,
         evidence_items=[e.model_dump() for e in payload.evidence_items],
+        verification_source=payload.verification_source,
+        verification_metadata=verification,
         status=sub_status,
     )
     db.add(sub)
     await db.flush()
+    submission_details = {"task_id": task.id, "verification_source": sub.verification_source}
 
     if oob:
         msg = f"任务「{task.title}」提交的改动包含越界路径/标签：{', '.join(oob)}（允许领地：{task.exclusive_scopes}）"
@@ -903,15 +912,23 @@ async def submit_deliverable_service(
             action="submission.scope_blocked",
             resource_type="submission",
             resource_id=sub.id,
-            details={"task_id": task.id, "out_of_bounds_scopes": oob},
+            details={**submission_details, "out_of_bounds_scopes": oob},
         )
         await db.commit()
         await db.refresh(sub)
+        blocked_details = {**submission_details, "submission_id": sub.id, "out_of_bounds_scopes": oob}
         await emit_project_event(
             db,
             project.id,
             "conflict.detected",
-            {"conflict_type": "out_of_bounds_change", "task_id": task.id, "submission_id": sub.id, "out_of_bounds_scopes": oob},
+            {**blocked_details, "conflict_type": "out_of_bounds_change"},
+            actor=actor,
+        )
+        await emit_project_event(
+            db,
+            project.id,
+            "submission.scope_blocked",
+            blocked_details,
             actor=actor,
         )
         return sub
@@ -924,7 +941,7 @@ async def submit_deliverable_service(
         action="submission.created",
         resource_type="submission",
         resource_id=sub.id,
-        details={"task_id": task.id, "summary": sub.summary, "changed_scopes": changed},
+        details={**submission_details, "summary": sub.summary, "changed_scopes": changed},
     )
     await db.commit()
     await db.refresh(sub)
@@ -932,7 +949,7 @@ async def submit_deliverable_service(
         db,
         project.id,
         "submission.created",
-        {"task_id": task.id, "title": task.title, "submission_id": sub.id},
+        {**submission_details, "title": task.title, "submission_id": sub.id},
         actor=actor,
     )
     return sub

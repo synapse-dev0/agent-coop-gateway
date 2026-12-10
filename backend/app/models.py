@@ -281,6 +281,10 @@ class TaskSubmission(Base):
     waiver_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     waived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     evidence_items: Mapped[list[dict]] = mapped_column(JSON, default=list, nullable=False)
+    verification_source: Mapped[str] = mapped_column(
+        String(32), default="self_reported", server_default="self_reported", nullable=False
+    )
+    verification_metadata: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="pending_review", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
