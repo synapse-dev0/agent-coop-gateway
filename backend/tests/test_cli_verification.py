@@ -10,6 +10,7 @@ from app.domain.events import event_broker
 
 REVISION_0002 = "0002_user_scoped_agent_tokens"
 REVISION_0003 = "0003_submission_cli_verification"
+REVISION_0004 = "0004_github_integration"
 
 
 @pytest.fixture
@@ -39,7 +40,14 @@ async def test_legacy_submission_defaults_to_self_reported(client, claimed_task)
     assert response.json()["verification_metadata"] is None
 
 
-@pytest.mark.parametrize("fields", [{"verification_source": "cli_verified"}, {"verification_source": "unknown"}])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"verification_source": "cli_verified"},
+        {"verification_source": "ci_verified"},
+        {"verification_source": "unknown"},
+    ],
+)
 async def test_invalid_verification_is_rejected(client, claimed_task, fields):
     headers, project, task = claimed_task
     response = await client.post(f"{task}/submissions", headers=headers, json={"summary": "Invalid", **fields})
@@ -179,7 +187,7 @@ async def test_init_db_migrates_v04_and_preserves_submissions(tmp_path, monkeypa
         await init_db(engine)
 
         async with engine.connect() as connection:
-            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == REVISION_0003
+            assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == REVISION_0004
             submission = await connection.execute(
                 text("SELECT summary, verification_source, verification_metadata FROM task_submissions")
             )

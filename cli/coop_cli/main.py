@@ -147,6 +147,16 @@ def submit(args: argparse.Namespace, gateway: Gateway, project_id: str) -> int:
         "test_output_tail": output,
         "verified_at": datetime.now(UTC).isoformat(),
     }
+    if args.source == "ci_verified":
+        ci_status = "pending" if exit_code is None else "passed" if exit_code == 0 else "failed"
+        metadata.update(ci_provider="github_actions", ci_status=ci_status)
+        metadata.update({
+            key: value for key, value in {
+                "pr_number": args.pr_number,
+                "ci_run_url": args.ci_run_url,
+                "workflow_name": args.workflow_name,
+            }.items() if value is not None
+        })
     result = gateway.request(
         "POST",
         f"{task_path(project_id, args.task_id)}/submissions",
@@ -157,7 +167,7 @@ def submit(args: argparse.Namespace, gateway: Gateway, project_id: str) -> int:
             "git_branch": branch,
             "git_commit_sha": head,
             "changed_scopes": changed,
-            "verification_source": "cli_verified",
+            "verification_source": args.source,
             "verification_metadata": metadata,
         },
     )
@@ -196,6 +206,10 @@ def build_parser() -> argparse.ArgumentParser:
     submit_command.add_argument("--test-cmd", help="Shell command to run from the repository root")
     submit_command.add_argument("--allow-failed-tests", action="store_true", help="Submit even when tests fail")
     submit_command.add_argument("--pr-url")
+    submit_command.add_argument("--source", choices=("cli_verified", "ci_verified"), default="cli_verified")
+    submit_command.add_argument("--pr-number", type=int)
+    submit_command.add_argument("--ci-run-url")
+    submit_command.add_argument("--workflow-name")
     markdown = submit_command.add_mutually_exclusive_group()
     markdown.add_argument("--markdown", default="")
     markdown.add_argument("--markdown-file", type=Path)

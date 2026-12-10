@@ -1,4 +1,5 @@
-from datetime import datetime
+import re
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
@@ -36,6 +37,64 @@ class ProjectSettings(BaseModel):
     require_human_acceptance: bool = False
     lease_timeout_minutes: int = Field(default=120, ge=5, le=10080)
     lease_auto_release: bool = False
+
+
+class GitIntegrationUpsert(BaseModel):
+    repo_full_name: str
+    default_base_branch: str = Field(default="main", min_length=1, max_length=120)
+    is_active: bool = True
+    auto_create_submission: bool = True
+    rotate_secret: bool = False
+
+    @field_validator("repo_full_name")
+    @classmethod
+    def validate_repository(cls, value: str) -> str:
+        value = value.strip()
+        owner, _, repo = value.partition("/")
+        if (
+            not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", owner)
+            or "--" in owner
+            or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", repo)
+            or repo in {".", ".."}
+        ):
+            raise ValueError("repo_full_name 必须是合法的 GitHub owner/repo")
+        return value
+
+
+class GitIntegrationOut(BaseModel):
+    id: str
+    project_id: str
+    provider: str
+    repo_full_name: str
+    default_base_branch: str
+    is_active: bool
+    auto_create_submission: bool
+    webhook_url: str
+    webhook_secret_preview: str
+    raw_webhook_secret: str | None = None
+    github_actions_yaml: str
+    last_delivery_at: datetime | None = None
+    last_event_summary: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+    @field_validator("last_delivery_at", "created_at", "updated_at")
+    @classmethod
+    def set_utc_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value
+
+
+class GitWebhookResultOut(BaseModel):
+    accepted: bool
+    event: str
+    matched_task_id: str | None = None
+    submission_id: str | None = None
+    submission_status: str | None = None
+    ci_status: str | None = None
+    out_of_bounds_scopes: list[str] = Field(default_factory=list)
+    detail: str
 
 
 class ProjectCreate(BaseModel):
@@ -408,7 +467,7 @@ class AttachmentMeta(BaseModel):
     size_bytes: int = 0
 
 
-VerificationSource = Literal["self_reported", "cli_verified"]
+VerificationSource = Literal["self_reported", "cli_verified", "ci_verified"]
 MAX_TEST_OUTPUT_TAIL_LENGTH = 4000
 
 
@@ -426,6 +485,14 @@ class VerificationMetadata(BaseModel):
     test_passed: bool | None = None
     test_output_tail: str | None = None
     verified_at: str | None = None
+    ci_provider: str | None = None
+    pr_number: int | None = None
+    pr_title: str | None = None
+    pr_state: str | None = None
+    ci_status: Literal["passed", "failed", "pending"] | None = None
+    ci_run_url: str | None = None
+    workflow_name: str | None = None
+    repo_full_name: str | None = None
 
     @field_validator("test_output_tail")
     @classmethod
@@ -447,9 +514,11 @@ class SubmissionCreate(BaseModel):
     verification_metadata: VerificationMetadata | None = None
 
     @model_validator(mode="after")
-    def require_cli_verification_metadata(self) -> "SubmissionCreate":
-        if self.verification_source == "cli_verified" and self.verification_metadata is None:
-            raise ValueError("cli_verified 提交必须附带 verification_metadata")
+    def require_verification_metadata(self) -> "SubmissionCreate":
+        if self.verification_source in ("cli_verified", "ci_verified") and (
+            self.verification_metadata is None or not self.verification_metadata.model_dump(exclude_none=True)
+        ):
+            raise ValueError(f"{self.verification_source} 提交必须附带 verification_metadata")
         return self
 
 
