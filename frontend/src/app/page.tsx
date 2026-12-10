@@ -3,14 +3,28 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bot, CheckCircle2, FolderPlus, Globe, KeyRound, LogOut, ShieldAlert, Sparkles, Target, Users } from "lucide-react";
+import {
+  Bot,
+  CheckCircle2,
+  FolderPlus,
+  Globe,
+  KeyRound,
+  LogOut,
+  ShieldAlert,
+  Sparkles,
+  Target,
+  Users,
+} from "lucide-react";
 
 import GlobalAgentTokensModal from "@/components/GlobalAgentTokensModal";
 import { apiFetch, clearAuthSession, getStoredToken, getStoredUser } from "@/lib/api";
-import { ROLE_LABELS, type Project, type User } from "@/lib/types";
+import { LanguageToggle, useI18n } from "@/lib/i18n";
+import type { Project, User } from "@/lib/types";
 
 export default function HomePage() {
   const router = useRouter();
+  const { locale, t, getRoleLabel } = useI18n();
+
   const [user, setUser] = useState<User | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,25 +48,17 @@ export default function HomePage() {
   const demoCards = [
     {
       id: "bookstore",
-      badge: "软件研发协作",
-      title: "线上书店 MVP（4人多 Agent 研发）",
-      desc: "内置 4 位角色成员、2 份公共 API/视觉契约、多级父子任务树，开箱即可亲手体验防冲突硬拦截、PM 特批越界豁免、逐条清单验收和父任务自动汇总。",
-      tips: [
-        "点击《支付回调处理》草稿的「发布」-> 亲眼触发并行领地重叠硬拦截",
-        "前往「验收工作台」-> 体验 PM 一键特批豁免越界 + 逐条核对通过验收",
-        "前往「任务树」-> 认领就绪的前端任务并提交交付物",
-      ],
+      badge: t("home.demoBookstoreBadge"),
+      title: t("home.demoBookstoreTitle"),
+      desc: t("home.demoBookstoreDesc"),
+      tips: [t("home.demoBookstoreTip1"), t("home.demoBookstoreTip2"), t("home.demoBookstoreTip3")],
     },
     {
       id: "whitepaper",
-      badge: "通用文档协作",
-      title: "2026 AI 行业年度白皮书（多 Agent 写书）",
-      desc: "演示非纯代码项目如何用章节领地标签（如 doc:chapter-1）隔离多人 AI 写作范围、共享文风术语契约，并直接审阅 Markdown 交付正文。",
-      tips: [
-        "查看公共契约《白皮书统一样式与术语口径规范》",
-        "前往「验收工作台」审阅研究员 Agent 提交的第一章调研正文",
-        "体验「最终验收必须由人类确认」的门禁配置",
-      ],
+      badge: t("home.demoWhitepaperBadge"),
+      title: t("home.demoWhitepaperTitle"),
+      desc: t("home.demoWhitepaperDesc"),
+      tips: [t("home.demoWhitepaperTip1"), t("home.demoWhitepaperTip2"), t("home.demoWhitepaperTip3")],
     },
   ];
 
@@ -62,11 +68,11 @@ export default function HomePage() {
     try {
       const created = await apiFetch<Project>("/api/v1/demos/seed", {
         method: "POST",
-        body: JSON.stringify({ template: templateId }),
+        body: JSON.stringify({ template: templateId, lang: locale }),
       });
       router.push(`/projects/${created.id}`);
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "生成 Demo 失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("home.seedFailed") });
       setSeedingTemplate(null);
     }
   }
@@ -126,7 +132,7 @@ export default function HomePage() {
       setShowCreate(false);
       router.push(`/projects/${created.id}`);
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "创建失败" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("home.createFailed") });
     }
   }
 
@@ -140,38 +146,39 @@ export default function HomePage() {
         `/api/v1/invitations/${cleaned}/accept`,
         { method: "POST" }
       );
-      setFeedback({ type: "ok", msg: `已加入项目「${res.project_name}」` });
+      setFeedback({ type: "ok", msg: t("home.joinedProject", { name: res.project_name }) });
       setInviteCode("");
       await loadProjects();
     } catch (err) {
-      setFeedback({ type: "err", msg: err instanceof Error ? err.message : "邀请码无效" });
+      setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("home.invalidInvite") });
     }
   }
 
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
               <Bot className="w-5 h-5" />
             </div>
-            <div>
-              <div className="font-bold text-slate-900 leading-tight">Agent Coop Gateway</div>
-              <div className="text-xs text-slate-500">开放式多人多 Agent 协作指挥部</div>
+            <div className="min-w-0">
+              <div className="font-bold text-slate-900 leading-tight">{t("common.appName")}</div>
+              <div className="text-xs text-slate-500 truncate">{t("home.headerSubtitle")}</div>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
+            <LanguageToggle />
             <button
               type="button"
               onClick={() => setShowGlobalTokens(true)}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-200 transition"
             >
               <Globe className="w-4 h-4" />
-              全局 Agent 接入
+              {t("home.globalAgentsBtn")}
             </button>
             {user && (
-              <div className="text-right">
+              <div className="text-right hidden sm:block">
                 <div className="text-sm font-medium text-slate-800">{user.display_name}</div>
                 <div className="text-xs text-slate-500">{user.email}</div>
               </div>
@@ -184,7 +191,7 @@ export default function HomePage() {
               className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50"
             >
               <LogOut className="w-4 h-4" />
-              退出
+              {t("home.logout")}
             </button>
           </div>
         </div>
@@ -193,10 +200,8 @@ export default function HomePage() {
       <main className="max-w-6xl mx-auto px-6 py-8">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">我的协作项目</h1>
-            <p className="text-sm text-slate-500 mt-1">
-              创建一个项目定好总目标，拉上伙伴，各自接入自己最顺手的 AI Agent 协同交付。
-            </p>
+            <h1 className="text-2xl font-bold text-slate-900">{t("home.title")}</h1>
+            <p className="text-sm text-slate-500 mt-1">{t("home.subtitle")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <form onSubmit={handleJoinByCode} className="flex items-center gap-2">
@@ -205,7 +210,7 @@ export default function HomePage() {
                 <input
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value)}
-                  placeholder="粘贴邀请码或邀请链接"
+                  placeholder={t("home.invitePlaceholder")}
                   className="pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 bg-white w-56 focus:outline-none focus:border-indigo-500"
                 />
               </div>
@@ -213,7 +218,7 @@ export default function HomePage() {
                 type="submit"
                 className="px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
               >
-                加入项目
+                {t("home.joinProject")}
               </button>
             </form>
             <button
@@ -221,7 +226,7 @@ export default function HomePage() {
               className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
             >
               <FolderPlus className="w-4 h-4" />
-              新建项目
+              {t("home.newProject")}
             </button>
           </div>
         </div>
@@ -240,48 +245,48 @@ export default function HomePage() {
 
         {/* Ready-made Demo Templates */}
         {demoEnabled && (
-        <section className="mb-8 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-amber-50/60 border border-indigo-100 p-5">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-amber-500" />
-              <h2 className="text-base font-bold text-slate-900">现成 Demo 一键体验（开箱即玩）</h2>
-            </div>
-            <span className="text-xs text-slate-500">点击即可生成完整预置数据并直接进入项目工作台</span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {demoCards.map((demo) => (
-              <div
-                key={demo.id}
-                className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3 shadow-xs"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
-                      {demo.badge}
-                    </span>
-                    <h3 className="font-bold text-sm text-slate-900">{demo.title}</h3>
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">{demo.desc}</p>
-                  <ul className="space-y-1 pt-1">
-                    {demo.tips.map((tip, i) => (
-                      <li key={i} className="text-xs text-slate-700 flex items-start gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>{tip}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <button
-                  onClick={() => handleSeedDemo(demo.id)}
-                  disabled={seedingTemplate !== null}
-                  className="w-full py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-indigo-600 transition disabled:opacity-50"
-                >
-                  {seedingTemplate === demo.id ? "正在生成完整 Demo 数据..." : "一键生成并进入体验 →"}
-                </button>
+          <section className="mb-8 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-amber-50/60 border border-indigo-100 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-amber-500" />
+                <h2 className="text-base font-bold text-slate-900">{t("home.demoSectionTitle")}</h2>
               </div>
-            ))}
-          </div>
-        </section>
+              <span className="text-xs text-slate-500">{t("home.demoSectionSubtitle")}</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {demoCards.map((demo) => (
+                <div
+                  key={demo.id}
+                  className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3 shadow-xs"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        {demo.badge}
+                      </span>
+                      <h3 className="font-bold text-sm text-slate-900">{demo.title}</h3>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">{demo.desc}</p>
+                    <ul className="space-y-1 pt-1">
+                      {demo.tips.map((tip, i) => (
+                        <li key={i} className="text-xs text-slate-700 flex items-start gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>{tip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <button
+                    onClick={() => handleSeedDemo(demo.id)}
+                    disabled={seedingTemplate !== null}
+                    className="w-full py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-indigo-600 transition disabled:opacity-50"
+                  >
+                    {seedingTemplate === demo.id ? t("home.demoSeeding") : t("home.demoEnter")}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
 
         {loading ? (
@@ -293,16 +298,14 @@ export default function HomePage() {
         ) : projects.length === 0 ? (
           <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
             <Target className="w-10 h-10 text-indigo-500 mx-auto mb-3" />
-            <h2 className="text-lg font-semibold text-slate-800 mb-1">还没有参与任何项目</h2>
-            <p className="text-sm text-slate-500 mb-5">
-              点击右上角「新建项目」定下你的第一个项目总目标，或输入朋友发给你的邀请码加入。
-            </p>
+            <h2 className="text-lg font-semibold text-slate-800 mb-1">{t("home.emptyTitle")}</h2>
+            <p className="text-sm text-slate-500 mb-5">{t("home.emptyDesc")}</p>
             <button
               onClick={() => setShowCreate(true)}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
             >
               <FolderPlus className="w-4 h-4" />
-              立即创建第一个项目
+              {t("home.emptyAction")}
             </button>
           </div>
         ) : (
@@ -326,7 +329,7 @@ export default function HomePage() {
                         key={r}
                         className="px-2 py-0.5 text-xs rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 font-medium"
                       >
-                        {ROLE_LABELS[r]?.split(" ")[0] || r}
+                        {getRoleLabel(r, true)}
                       </span>
                     ))}
                   </div>
@@ -335,7 +338,7 @@ export default function HomePage() {
                 <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 mb-4">
                   <div className="text-xs font-medium text-slate-500 flex items-center gap-1 mb-1">
                     <Target className="w-3.5 h-3.5 text-indigo-600" />
-                    项目总目标
+                    {t("home.projectGoal")}
                   </div>
                   <p className="text-sm text-slate-800 line-clamp-2">{p.goal}</p>
                 </div>
@@ -343,11 +346,11 @@ export default function HomePage() {
                 <div className="flex items-center justify-between text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1">
                     <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-                    {p.constraints.length} 条全局红线
+                    {t("home.constraintsCount", { count: p.constraints.length })}
                   </span>
                   <span className="inline-flex items-center gap-1 text-indigo-600 font-medium">
                     <Users className="w-3.5 h-3.5" />
-                    进入工作台 →
+                    {t("home.enterWorkspace")}
                   </span>
                 </div>
               </Link>
@@ -359,66 +362,62 @@ export default function HomePage() {
       {showCreate && (
         <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 my-8">
-            <h2 className="text-lg font-bold text-slate-900 mb-1">创建协作项目</h2>
-            <p className="text-xs text-slate-500 mb-5">
-              明确总目标与全局红线，让之后接入的每一个 AI Agent 都知道边界和方向。
-            </p>
+            <h2 className="text-lg font-bold text-slate-900 mb-1">{t("home.createModalTitle")}</h2>
+            <p className="text-xs text-slate-500 mb-5">{t("home.createModalSubtitle")}</p>
             <form onSubmit={handleCreateProject} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">项目名称 *</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldName")}</label>
                 <input
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="例如：线上书店 MVP"
+                  placeholder={t("home.fieldNamePlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">一句话简介</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldDescription")}</label>
                 <input
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="可选，方便新成员快速了解背景"
+                  placeholder={t("home.fieldDescriptionPlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">项目总目标（North Star）*</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldGoal")}</label>
                 <textarea
                   required
                   rows={2}
                   value={goal}
                   onChange={(e) => setGoal(e.target.value)}
-                  placeholder="例如：上线支持浏览图书、购物车下单和后台管理的线上书店"
+                  placeholder={t("home.fieldGoalPlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">总目标验收标准</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldCriteria")}</label>
                 <input
                   value={successCriteria}
                   onChange={(e) => setSuccessCriteria(e.target.value)}
-                  placeholder="例如：核心前后端联调跑通、自动化测试通过、可一键部署"
+                  placeholder={t("home.fieldCriteriaPlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  全局红线 / 共同约束（每行一条）
-                </label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldConstraints")}</label>
                 <textarea
                   rows={3}
                   value={constraintsText}
                   onChange={(e) => setConstraintsText(e.target.value)}
-                  placeholder={"所有接口返回统一 JSON 格式\n严禁擅自修改他人任务领地内的文件"}
+                  placeholder={t("home.fieldConstraintsPlaceholder")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
 
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5 text-sm">
                 <div className="font-medium text-slate-800 text-xs uppercase tracking-wide">
-                  人类审批门禁与租约设置
+                  {t("home.governanceTitle")}
                 </div>
                 <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
                   <input
@@ -427,7 +426,7 @@ export default function HomePage() {
                     onChange={(e) => setRequireHumanPublish(e.target.checked)}
                     className="rounded border-slate-300 text-indigo-600"
                   />
-                  <span>任务发布需由人类在网页终审（PM 的 Agent 仅起草申请）</span>
+                  <span>{t("home.requireHumanPublish")}</span>
                 </label>
                 <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
                   <input
@@ -436,7 +435,7 @@ export default function HomePage() {
                     onChange={(e) => setRequireHumanAccept(e.target.checked)}
                     className="rounded border-slate-300 text-indigo-600"
                   />
-                  <span>最终验收通过需由人类确认（验收 Agent 仅提交预审意见）</span>
+                  <span>{t("home.requireHumanAccept")}</span>
                 </label>
                 <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
                   <input
@@ -445,7 +444,7 @@ export default function HomePage() {
                     onChange={(e) => setLeaseAutoRelease(e.target.checked)}
                     className="rounded border-slate-300 text-indigo-600"
                   />
-                  <span>任务超时未心跳时自动释放锁（不勾选则告警并由 PM 手动解锁）</span>
+                  <span>{t("home.leaseAutoRelease")}</span>
                 </label>
               </div>
 
@@ -455,13 +454,13 @@ export default function HomePage() {
                   onClick={() => setShowCreate(false)}
                   className="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
                 >
-                  取消
+                  {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
                 >
-                  创建项目
+                  {t("home.createSubmit")}
                 </button>
               </div>
             </form>

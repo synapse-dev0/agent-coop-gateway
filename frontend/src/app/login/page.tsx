@@ -5,12 +5,14 @@ import { Suspense, useEffect, useState } from "react";
 import { Bot, ShieldCheck, Sparkles } from "lucide-react";
 
 import { apiFetch, setAuthSession } from "@/lib/api";
+import { LanguageToggle, useI18n } from "@/lib/i18n";
 import type { User } from "@/lib/types";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next") || "/";
+  const { locale, t } = useI18n();
 
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -32,14 +34,14 @@ function LoginForm() {
     setDemoLoading(true);
     try {
       const res = await apiFetch<{ access_token: string; user: User }>(
-        "/api/v1/demos/quick-login",
+        `/api/v1/demos/quick-login?lang=${locale}`,
         { method: "POST" },
         false
       );
       setAuthSession(res.access_token, res.user);
       router.push(nextUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "演示登录失败");
+      setError(err instanceof Error ? err.message : t("login.demoErrorFallback"));
     } finally {
       setDemoLoading(false);
     }
@@ -63,7 +65,7 @@ function LoginForm() {
       setAuthSession(res.access_token, res.user);
       router.push(nextUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "操作失败，请重试");
+      setError(err instanceof Error ? err.message : t("login.submitErrorFallback"));
     } finally {
       setLoading(false);
     }
@@ -72,14 +74,17 @@ function LoginForm() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-4">
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="h-11 w-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md">
-            <Bot className="w-6 h-6" />
+        <div className="flex items-start justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3">
+            <div className="h-11 w-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shrink-0">
+              <Bot className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">{t("common.appName")}</h1>
+              <p className="text-xs text-slate-500">{t("login.subtitle")}</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">Agent Coop Gateway</h1>
-            <p className="text-xs text-slate-500">多人多 Agent 项目协作网关</p>
-          </div>
+          <LanguageToggle />
         </div>
 
         <div className="flex rounded-lg bg-slate-100 p-1 mb-6 text-sm font-medium">
@@ -93,7 +98,7 @@ function LoginForm() {
               mode === "login" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            登录账号
+            {t("login.tabLogin")}
           </button>
           <button
             type="button"
@@ -105,46 +110,48 @@ function LoginForm() {
               mode === "register" ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            注册新账号
+            {t("login.tabRegister")}
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === "register" && (
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">你的称呼</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                {t("login.displayNameLabel")}
+              </label>
               <input
                 type="text"
                 required
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="例如：张三"
+                placeholder={t("login.displayNamePlaceholder")}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">邮箱</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t("login.emailLabel")}</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
+              placeholder={t("login.emailPlaceholder")}
               className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">密码</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{t("login.passwordLabel")}</label>
             <input
               type="password"
               required
               minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="至少 6 位"
+              placeholder={t("login.passwordPlaceholder")}
               className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
           </div>
@@ -160,7 +167,11 @@ function LoginForm() {
             disabled={loading || demoLoading}
             className="w-full py-2.5 rounded-lg bg-indigo-600 text-white font-medium text-sm hover:bg-indigo-700 transition disabled:opacity-50"
           >
-            {loading ? "处理中..." : mode === "login" ? "进入协作大厅" : "注册并进入大厅"}
+            {loading
+              ? t("login.submitting")
+              : mode === "login"
+                ? t("login.submitLogin")
+                : t("login.submitRegister")}
           </button>
         </form>
 
@@ -168,7 +179,7 @@ function LoginForm() {
           <>
             <div className="my-5 flex items-center gap-3 text-xs text-slate-400">
               <div className="h-px flex-1 bg-slate-200" />
-              <span>或者</span>
+              <span>{t("login.or")}</span>
               <div className="h-px flex-1 bg-slate-200" />
             </div>
 
@@ -179,23 +190,28 @@ function LoginForm() {
               className="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-white font-medium text-sm hover:from-amber-600 hover:to-orange-600 transition shadow-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
-              {demoLoading ? "正在准备演示项目..." : "一键免注册体验演示账号（含完整 Demo）"}
+              {demoLoading ? t("login.demoPreparing") : t("login.demoButton")}
             </button>
           </>
         )}
 
         <div className="mt-6 pt-5 border-t border-slate-100 flex items-start gap-2 text-xs text-slate-500">
           <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-          <span>支持 Claude Code、Cursor、Antigravity 及任意自建 Agent 通过专属工牌安全接入协作。</span>
+          <span>{t("login.footerNote")}</span>
         </div>
       </div>
     </div>
   );
 }
 
+function LoginFallback() {
+  const { t } = useI18n();
+  return <div className="min-h-screen flex items-center justify-center">{t("common.loading")}</div>;
+}
+
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">加载中...</div>}>
+    <Suspense fallback={<LoginFallback />}>
       <LoginForm />
     </Suspense>
   );
