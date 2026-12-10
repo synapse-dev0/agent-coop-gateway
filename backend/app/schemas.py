@@ -23,6 +23,46 @@ class UserOut(BaseModel):
     email: str
     display_name: str
     created_at: datetime
+    has_password: bool = True
+
+
+class OAuthProviderInfo(BaseModel):
+    provider: Literal["github", "gitlab"]
+    label: str
+    configured: bool
+
+
+class OAuthProvidersResponse(BaseModel):
+    providers: list[OAuthProviderInfo]
+
+
+class OAuthLinkRequest(BaseModel):
+    next: str = "/"
+
+
+class OAuthLinkUrlResponse(BaseModel):
+    authorize_url: str
+
+
+class OAuthExchangeRequest(BaseModel):
+    ticket: str = Field(min_length=1, max_length=8192)
+
+
+class OAuthAccountOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    provider: Literal["github", "gitlab"]
+    provider_user_id: str
+    provider_username: str
+    provider_email: str
+    avatar_url: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class OAuthAccountsResponse(OAuthProvidersResponse):
+    has_password: bool
+    accounts: list[OAuthAccountOut]
 
 
 class AuthResponse(BaseModel):

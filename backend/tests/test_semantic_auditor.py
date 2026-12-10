@@ -70,7 +70,7 @@ async def test_upgrade_v08_preserves_data(tmp_path, monkeypatch, versioned):
         await init_db(engine)
         await init_db(engine)
         async with engine.connect() as conn:
-            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0006_semantic_auditor"
+            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0007_oauth_accounts"
             assert (await conn.execute(text("SELECT id, name FROM projects"))).all() == before
             tables = await conn.run_sync(lambda sync: inspect(sync).get_table_names())
             assert {"project_auditor_configs", "semantic_audit_runs"} <= set(tables)
@@ -274,7 +274,7 @@ async def test_create_all_database_can_be_stamped_and_downgraded(tmp_path, monke
             await conn.run_sync(database.Base.metadata.create_all)
         await init_db(engine)
         async with engine.begin() as conn:
-            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0006_semantic_auditor"
+            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0007_oauth_accounts"
             await conn.run_sync(lambda sync: command.downgrade(
                 Config(str(ALEMBIC_INI), attributes={"connection": sync}), "0005_notifications"
             ))

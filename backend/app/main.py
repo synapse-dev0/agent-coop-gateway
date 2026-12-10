@@ -11,6 +11,7 @@ from app.api.demos import router as demos_router
 from app.api.events import router as events_router
 from app.api.github_integration import router as github_integration_router
 from app.api.notifications import router as notifications_router
+from app.api.oauth import router as oauth_router
 from app.api.projects import router as projects_router
 from app.api.reports import router as reports_router
 from app.api.tasks import router as tasks_router
@@ -51,8 +52,16 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @application.middleware("http")
+    async def oauth_no_store(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/v1/auth/oauth/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     application.include_router(auditor_router)
     application.include_router(auth_router)
+    application.include_router(oauth_router)
     application.include_router(demos_router)
     application.include_router(projects_router)
     application.include_router(tokens_router)
