@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 # --- Auth ---
@@ -408,6 +408,31 @@ class AttachmentMeta(BaseModel):
     size_bytes: int = 0
 
 
+VerificationSource = Literal["self_reported", "cli_verified"]
+MAX_TEST_OUTPUT_TAIL_LENGTH = 4000
+
+
+class VerificationMetadata(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    cli_version: str | None = None
+    base_ref: str | None = None
+    git_branch: str | None = None
+    git_commit_sha: str | None = None
+    diff_files_count: int | None = None
+    diff_stat: str | None = None
+    test_command: str | None = None
+    test_exit_code: int | None = None
+    test_passed: bool | None = None
+    test_output_tail: str | None = None
+    verified_at: str | None = None
+
+    @field_validator("test_output_tail")
+    @classmethod
+    def truncate_test_output(cls, value: str | None) -> str | None:
+        return value[-MAX_TEST_OUTPUT_TAIL_LENGTH:] if value is not None else None
+
+
 class SubmissionCreate(BaseModel):
     summary: str = Field(min_length=1)
     deliverable_markdown: str = ""
@@ -418,6 +443,14 @@ class SubmissionCreate(BaseModel):
     attachments: list[AttachmentMeta] = Field(default_factory=list)
     changed_scopes: list[str] = Field(default_factory=list)
     evidence_items: list[EvidenceItem] = Field(default_factory=list)
+    verification_source: VerificationSource = "self_reported"
+    verification_metadata: VerificationMetadata | None = None
+
+    @model_validator(mode="after")
+    def require_cli_verification_metadata(self) -> "SubmissionCreate":
+        if self.verification_source == "cli_verified" and self.verification_metadata is None:
+            raise ValueError("cli_verified 提交必须附带 verification_metadata")
+        return self
 
 
 class SubmissionWaiveRequest(BaseModel):
@@ -444,6 +477,8 @@ class SubmissionOut(BaseModel):
     waiver_reason: str | None
     waived_at: datetime | None
     evidence_items: list[dict[str, Any]]
+    verification_source: VerificationSource = "self_reported"
+    verification_metadata: dict[str, Any] | None = None
     status: str
     created_at: datetime
 

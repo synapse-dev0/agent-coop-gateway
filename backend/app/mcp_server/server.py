@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import HTTPException
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import ValidationError
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -54,6 +55,7 @@ from app.schemas import (
     TaskCommentType,
     TaskCreate,
     TaskSplitRequest,
+    VerificationSource,
 )
 from app.security import is_agent_token
 
@@ -342,6 +344,8 @@ async def get_task_detail(ctx: Context, task_id: str, project_id: str | None = N
                     "out_of_bounds_scopes": s.out_of_bounds_scopes,
                     "git_branch": s.git_branch,
                     "pr_url": s.pr_url,
+                    "verification_source": s.verification_source,
+                    "verification_metadata": s.verification_metadata,
                 }
                 for s in subs
             ],
@@ -513,21 +517,25 @@ async def submit_deliverable(
     pr_url: str | None = None,
     evidence_items: list[dict[str, Any]] | None = None,
     project_id: str | None = None,
+    verification_source: VerificationSource = "self_reported",
+    verification_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """提交任务交付物与实际修改范围清单（changed_scopes）。若发生越界修改将被网关拦截并通知 PM。"""
     project, actor = await _resolve_mcp_actor(ctx.headers, project_id, tool_name="submit_deliverable")
     async with database_mod.async_session_factory() as db:
         proj = await db.get(Project, project.id)
-        payload = SubmissionCreate(
-            summary=summary,
-            deliverable_markdown=deliverable_markdown,
-            git_branch=git_branch,
-            git_commit_sha=git_commit_sha,
-            pr_url=pr_url,
-            changed_scopes=changed_scopes or [],
-            evidence_items=[EvidenceItem.model_validate(e) for e in (evidence_items or [])],
-        )
         try:
+            payload = SubmissionCreate(
+                summary=summary,
+                deliverable_markdown=deliverable_markdown,
+                git_branch=git_branch,
+                git_commit_sha=git_commit_sha,
+                pr_url=pr_url,
+                changed_scopes=changed_scopes or [],
+                evidence_items=[EvidenceItem.model_validate(e) for e in (evidence_items or [])],
+                verification_source=verification_source,
+                verification_metadata=verification_metadata,
+            )
             sub = await submit_deliverable_service(db, proj, actor, task_id, payload)
             return {
                 "submission_id": sub.id,
@@ -538,6 +546,12 @@ async def submit_deliverable(
                     if sub.status == "scope_blocked"
                     else "交付物已提交，进入待验收状态"
                 ),
+            }
+        except ValidationError as exc:
+            return {
+                "error": True,
+                "status_code": 422,
+                "detail": exc.errors(include_url=False, include_context=False, include_input=False),
             }
         except HTTPException as exc:
             return _format_http_error(exc)
@@ -567,6 +581,8 @@ async def list_submissions(
                 "git_branch": s.git_branch,
                 "pr_url": s.pr_url,
                 "evidence_items": s.evidence_items,
+                "verification_source": s.verification_source,
+                "verification_metadata": s.verification_metadata,
             }
             for s in rows
         ]

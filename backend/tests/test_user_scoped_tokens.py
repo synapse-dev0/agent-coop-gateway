@@ -305,7 +305,7 @@ async def test_init_db_upgrades_to_head_and_preserves_legacy_records(tmp_path, m
         await init_db(engine)
 
         async with engine.connect() as conn:
-            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0002_user_scoped_agent_tokens"
+            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0003_submission_cli_verification"
             columns, foreign_keys, indexes = await conn.run_sync(
                 lambda sync: (
                     {col["name"]: col for col in inspect(sync).get_columns("agent_tokens")},
