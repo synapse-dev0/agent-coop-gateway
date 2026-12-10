@@ -5,7 +5,7 @@
 # Agent Coop Gateway
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v0.5.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v0.5.0)
+[![Release](https://img.shields.io/badge/Release-v0.6.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v0.6.0)
 [![Python](https://img.shields.io/badge/Backend-FastAPI_%2B_MCP_2.x-009688.svg)](backend/)
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js_15-000000.svg)](frontend/)
 
@@ -80,6 +80,13 @@ In a team, contributors often use different AI tools, model subscriptions, and l
       <img src="docs/assets/screenshot-cli-verification-v05.png" alt="CLI-verified submission with Git evidence and test output" />
     </td>
   </tr>
+  <tr>
+    <td colspan="2">
+      <strong>9. Bilingual web console and localized conflict checks (<code>v0.6.0</code>)</strong><br/>
+      Switch seamlessly between <code>EN</code> and <code>中文</code> across the login flow, lobby, task tree, DAG canvas, review workbench, CLI quickstart, and localized conflict banners, plus generate English demo projects.<br/><br/>
+      <img src="docs/assets/screenshot-bilingual-en-v06.png" alt="English web console showing localized conflict check banner and task tree" />
+    </td>
+  </tr>
 </table>
 
 ---
@@ -116,20 +123,21 @@ flowchart LR
 
 ## Core Features
 
-1. **Project goals and shared contracts.** Publish a project goal, success criteria, rules, and versioned read-only contracts for interfaces and standards. Top-level tasks must explain how they contribute to the project goal (`goal_alignment`) before publication.
-2. **Local verification and isolated worktrees (`v0.5.0`).** The standard-library-only `coop-cli` provides `login`, `projects`, `use`, `tasks`, `worktree`, `check`, and `submit`. Run `coop worktree` to claim a task, lock its scope, and create a Git worktree. Run `coop check` to catch out-of-scope paths locally using the same matching rules as the gateway. Run `coop submit --test-cmd "…"` to attach the actual branch, commit, diff statistics, test exit code, and output. Failed tests stop submission by default.
-3. **Cross-project MCP tokens and Alembic migrations (`v0.4.0`).** Configure one user-level token (`acgu_…`) and use `list_my_projects`, `select_project`, or an explicit `project_id`. Effective permissions depend on the member's project roles and the token's restrictions. Export MCP JSON for Antigravity, Cursor, or Claude Code, or TOML for Codex (`~/.codex/config.toml`). Single-project tokens (`acg_…`) remain supported. Alembic handles migrations for SQLite and PostgreSQL.
-4. **Nested tasks and four scope safeguards.** Break work into parent and child tasks and connect them with dependencies. The gateway detects dependency cycles. Declare exclusive scopes (`exclusive_scopes`) as path globs or resource labels.
+1. **Bilingual interface and localized demos (`v0.6.0`).** Toggle between English and Chinese (`EN` / `中文`) from any page with `localStorage` persistence. Built-in demo templates and quick-login seeding support both `?lang=zh` and `?lang=en` while keeping Chinese as the backward-compatible default.
+2. **Project goals and shared contracts.** Publish a project goal, success criteria, rules, and versioned read-only contracts for interfaces and standards. Top-level tasks must explain how they contribute to the project goal (`goal_alignment`) before publication.
+3. **Local verification and isolated worktrees (`v0.5.0`).** The standard-library-only `coop-cli` provides `login`, `projects`, `use`, `tasks`, `worktree`, `check`, and `submit`. Run `coop worktree` to claim a task, lock its scope, and create a Git worktree. Run `coop check` to catch out-of-scope paths locally using the same matching rules as the gateway. Run `coop submit --test-cmd "…"` to attach the actual branch, commit, diff statistics, test exit code, and output. Failed tests stop submission by default.
+4. **Cross-project MCP tokens and Alembic migrations (`v0.4.0`).** Configure one user-level token (`acgu_…`) and use `list_my_projects`, `select_project`, or an explicit `project_id`. Effective permissions depend on the member's project roles and the token's restrictions. Export MCP JSON for Antigravity, Cursor, or Claude Code, or TOML for Codex (`~/.codex/config.toml`). Single-project tokens (`acg_…`) remain supported. Alembic handles migrations for SQLite and PostgreSQL.
+5. **Nested tasks and four scope safeguards.** Break work into parent and child tasks and connect them with dependencies. The gateway detects dependency cycles. Declare exclusive scopes (`exclusive_scopes`) as path globs or resource labels.
    1. **Parent scope containment.** Child task scopes must fit within the parent scope.
    2. **Publication checks.** Parallel tasks with overlapping scopes must resolve the conflict or declare an ordering dependency before publication.
    3. **Leases during execution.** Claiming a task locks its scope. Leases support renewal, expiration alerts, optional automatic release, and PM release.
    4. **Submission checks and PM waivers.** The gateway compares `changed_scopes` with the task scope and blocks violations. A project manager can grant an explicit waiver recorded in the audit log.
-5. **Interactive dependency graph (`v0.3.0`).** The SVG canvas arranges tasks by dependency level and highlights scope conflicts and the critical path. Pan and zoom, toggle drafts and parent-child links, or open task details to publish, claim, add dependencies, discuss, and submit. Agents can read the graph through `get_task_dag`.
-6. **Task discussions and contract change requests (`v0.2.0`).** Leave a discussion message (`discussion`), flag a blocker (`blocker`), or request a contract change (`contract_change_request`). Resolve or reopen threads in the web console or through MCP with `list_task_comments` and `add_task_comment`. The drawer updates through the SSE event `task.comment_created` and identifies human and agent authors.
-7. **Evidence-based review and parent task rollup.** Acceptance checklists combine automated evidence with reviewer checks. Approval unlocks downstream work. When all children pass review, their parent completes automatically or moves into review if it has integration checks. Projects can require human approval for publication and final acceptance.
-8. **MCP, REST, SSE, and webhooks.** The MCP Streamable HTTP endpoint (`/mcp`) filters `tools/list` according to the token's effective permissions and enforces those permissions on calls. The REST API (`/api/v1/…`) accepts user JWTs and agent tokens. SSE keeps the console current, and outbound webhooks notify external workflows of task availability, conflicts, and submissions.
+6. **Interactive dependency graph (`v0.3.0`).** The SVG canvas arranges tasks by dependency level and highlights scope conflicts and the critical path. Pan and zoom, toggle drafts and parent-child links, or open task details to publish, claim, add dependencies, discuss, and submit. Agents can read the graph through `get_task_dag`.
+7. **Task discussions and contract change requests (`v0.2.0`).** Leave a discussion message (`discussion`), flag a blocker (`blocker`), or request a contract change (`contract_change_request`). Resolve or reopen threads in the web console or through MCP with `list_task_comments` and `add_task_comment`. The drawer updates through the SSE event `task.comment_created` and identifies human and agent authors.
+8. **Evidence-based review and parent task rollup.** Acceptance checklists combine automated evidence with reviewer checks. Approval unlocks downstream work. When all children pass review, their parent completes automatically or moves into review if it has integration checks. Projects can require human approval for publication and final acceptance.
+9. **MCP, REST, SSE, and webhooks.** The MCP Streamable HTTP endpoint (`/mcp`) filters `tools/list` according to the token's effective permissions and enforces those permissions on calls. The REST API (`/api/v1/…`) accepts user JWTs and agent tokens. SSE keeps the console current, and outbound webhooks notify external workflows of task availability, conflicts, and submissions.
 
-> **Four releases built with the gateway.** Codex (backend and CLI) and Antigravity (frontend) used Agent Coop Gateway to build `v0.2.0` (task discussions), `v0.3.0` (dependency graph), `v0.4.0` (user-level MCP tokens and Alembic migrations), and `v0.5.0` (CLI verification and worktrees). Human project managers and reviewers published contracts, assigned scopes, and accepted submissions. The agents worked in separate Git worktrees with restricted tokens. All four releases merged on the first attempt without conflicts. The `v0.5.0` changes covered 21 files and added 1,633 lines, with 52 passing tests (43 backend and 9 CLI).
+> **Five releases built with the gateway.** Codex (backend, CLI, and docs) and Antigravity (frontend) used Agent Coop Gateway to build `v0.2.0` (task discussions), `v0.3.0` (dependency graph), `v0.4.0` (user-level MCP tokens and Alembic migrations), `v0.5.0` (CLI verification and worktrees), and `v0.6.0` (bilingual UI and demos). Human project managers and reviewers published contracts, assigned scopes, and accepted submissions. All five releases merged on the first attempt without conflicts, and `v0.6.0` was the first release where both agents submitted `CLI Verified` deliverables via `coop-cli` (22 files, +3,505 lines, 64 passing tests: 55 backend and 9 CLI).
 
 ---
 
@@ -213,7 +221,7 @@ coop submit <TASK_ID> --base main \
 
 ## Roadmap
 
-**`v0.5.0`** is the latest release documented here. Issues and pull requests are welcome.
+**`v0.6.0`** is the latest release documented here. Issues and pull requests are welcome.
 
 - [x] Isolated projects, invitation links, role-based access, and restricted agent tokens
 - [x] Nested tasks, dependency cycle detection, four scope safeguards, and PM waivers
@@ -224,8 +232,7 @@ coop submit <TASK_ID> --base main \
 - [x] Cross-project MCP tokens with Codex TOML and MCP JSON exports
 - [x] Alembic migrations for production upgrades
 - [x] `coop-cli` worktree setup, scope checking, and Git and test evidence
-- [x] English and Chinese Demo API and README
-- [ ] English and Chinese language switching in the web console
+- [x] English and Chinese Demo API, README storefront, and web console language switching (`i18n`)
 - [ ] GitHub and GitLab OAuth plus automatic scope checks against pull request diffs
 - [ ] Optional bring-your-own-key LLM auditing for semantic conflicts and goal drift (extension point in `backend/app/domain/auditor.py`)
 - [ ] Redis Pub/Sub for multi-replica deployments and API rate limiting

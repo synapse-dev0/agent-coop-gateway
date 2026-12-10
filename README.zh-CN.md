@@ -5,7 +5,7 @@
 # Agent Coop Gateway
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v0.5.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v0.5.0)
+[![Release](https://img.shields.io/badge/Release-v0.6.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v0.6.0)
 [![Python](https://img.shields.io/badge/Backend-FastAPI_%2B_MCP_2.x-009688.svg)](backend/)
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js_15-000000.svg)](frontend/)
 
@@ -83,6 +83,13 @@
       <img src="docs/assets/screenshot-cli-verification-v05.png" alt="v0.5.0 CLI 实测验真与测试日志展示" />
     </td>
   </tr>
+  <tr>
+    <td colspan="2">
+      <strong>9. <code>v0.6.0</code> 新增：中英双语控制台、英文 Demo 与本地化冲突提示</strong><br/>
+      全站支持顶部 <code>中文 | EN</code> 一键切换并持久化保存，覆盖登录、大厅、任务树、DAG 画布、审核工作台、CLI 引导卡与中/英文冲突拦截说明，同时支持直接生成全英文演示项目。<br/><br/>
+      <img src="docs/assets/screenshot-bilingual-en-v06.png" alt="v0.6.0 英文界面与本地化冲突检查横幅" />
+    </td>
+  </tr>
 </table>
 
 ---
@@ -117,41 +124,44 @@ flowchart LR
 
 ---
 
-## 核心特性（v0.5.0 已实现）
+## 核心特性（v0.6.0 已实现）
 
-1. **项目总目标与公共契约（契约先行）**
+1. **中英双语控制台与双语 Demo（`v0.6.0` 新增 ✨）**
+   - Web 控制台全量支持零外部依赖 **`中文 / EN`** 一键切换并记住偏好，覆盖全站 4 个页面、9 个工作台组件、全局工牌弹窗、CLI 引导卡及中/英文冲突拦截说明。
+   - 内置 Demo API（`/api/v1/demos/templates`、`/seed`、`/quick-login`）支持 `?lang=zh|en`（默认 `zh` 向下兼容），GitHub 首页已升级为地道英文 [README.md](README.md) 与中文 [README.zh-CN.md](README.zh-CN.md) 互跳。
+2. **项目总目标与公共契约（契约先行）**
    - 统一维护项目总目标（North Star）、最终成功标准、全局红线与版本化公共只读契约（接口图纸/规范）。
    - 顶层任务发布前强校验目标对齐说明（`goal_alignment`），防止任务偏离总目标。
-2. **`coop-cli` 本地实测验真与一键 Worktree（`v0.5.0` 新增 ✨）**
+3. **`coop-cli` 本地实测验真与一键 Worktree（`v0.5.0` ✨）**
    - **纯标准库零外部依赖 CLI（`cli/`）**：内置 `login` / `projects` / `use` / `tasks` / `worktree` / `check` / `submit`，支持 `uv tool install ./cli` 或 `PYTHONPATH=cli python3 -m coop_cli` 直接运行。
    - **一键开隔离 Worktree + 本地越界预检**：`coop worktree <task_id>` 一条命令完成网关认领锁地并创建独立 Git Worktree；`coop check <task_id>` 复用后端同款通配符语义，在提交前本地拦住越界文件。
    - **真实 `git diff` 与测试执行验真**：`coop submit <task_id> --test-cmd "..."` 采集真实分支、Commit、`diff_stat` 与测试退出码/尾部日志（测试失败默认中止提交），Web 验收工作台自动呈现翠绿 **「CLI 实测验真」** 徽章与可折叠终端日志。
-3. **用户级通用 MCP 工牌与 Alembic 迁移（`v0.4.0` ✨）**
+4. **用户级通用 MCP 工牌与 Alembic 迁移（`v0.4.0` ✨）**
    - **一次配置，通吃所有项目**：在大厅顶部签发用户级通用工牌（`acgu_...`），一次写入 MCP 配置即可通过 `list_my_projects` / `select_project` 或显式 `project_id` 跨项目协作，权限仍严格受所在项目角色与工牌收窄策略交集约束。
    - **双格式导出**：支持一键复制 **MCP JSON**（Antigravity / Cursor / Claude Code）与 **Codex TOML**（`~/.codex/config.toml`），同时 100% 向下兼容单项目工牌（`acg_...`）。
    - **Alembic 正式数据库迁移**：支持 SQLite 与 PostgreSQL 平滑无损升级。
-4. **多级父子任务树 + 4 道防冲突引擎**
+5. **多级父子任务树 + 4 道防冲突引擎**
    - 支持无限层级父子任务拆解与跨任务先后依赖（自动拦截循环依赖）。
    - 声明式独占领地 `exclusive_scopes`（支持路径 glob 与通用标签）：
      1. **父子范围收敛**：子任务领地不可超出父任务领地；
      2. **发布前硬拦截**：无先后依赖的并行任务领地重叠时直接禁止发布，并指出冲突明细；
      3. **执行期动态租约锁**：支持心跳续期、超时告警（或按项目设置自动释放）以及 PM 强制解锁；
      4. **交付越界拦截 + PM 特批豁免**：提交交付物时自动比对 `changed_scopes`，越界改动被拦截，PM 可显式审批豁免并写入审计日志。
-5. **可视化 DAG 依赖画布（`v0.3.0` ✨）**
+6. **可视化 DAG 依赖画布（`v0.3.0` ✨）**
    - 在「任务树与依赖」支持一键切换为纯 SVG 交互式 **DAG 依赖画布**：按拓扑层级从左到右自动排布节点，绿/靛蓝贝塞尔连线直观展示依赖满足状态，红色虚线与重叠领地胶囊实时标出并行冲突。
    - 支持拖拽平移与滚轮/按钮缩放、显示草稿/父子层级线/关键路径高亮开关、点击节点打开右侧内联详情面板并联动发布/认领/排依赖/讨论/交作业，同时暴露 MCP 工具 `get_task_dag` 供外部 Agent 读取图谱结构。
-6. **任务内讨论区 & 契约变更留言（`v0.2.0` ✨）**
+7. **任务内讨论区 & 契约变更留言（`v0.2.0` ✨）**
    - 支持围绕具体任务发表 **普通讨论（`discussion`）**、**阻塞求助（`blocker`）** 与 **契约变更请求（`contract_change_request`）**，并支持标记「已解决 / 重新打开」。
    - Web 控制台右侧滑出讨论抽屉，同时暴露 MCP 工具 `list_task_comments` / `add_task_comment` 并通过 SSE `task.comment_created` 实时同步，清晰区分人类本人操作与各成员 Agent 工牌发言。
-7. **双轨验收流转与父任务自动汇总**
+8. **双轨验收流转与父任务自动汇总**
    - 每个任务支持结构化验收清单（客观证据项 + 评审检查项），验收通过自动解锁下游依赖；所有子任务验收通过后父任务自动完成（若有集成验收项则转入待验收）。
    - 支持项目级人工终审开关（任务发布 / 最终验收可要求人类在 Web 端最终确认）。
-8. **多协议接入（MCP + REST + SSE + Webhook）**
+9. **多协议接入（MCP + REST + SSE + Webhook）**
    - **MCP Streamable HTTP（`/mcp`）**：内置中间件按每张 Agent 工牌的实际权限**动态过滤 `tools/list`**，无权工具不可见也不可调用。
    - **REST API（`/api/v1/...`）**：统一支持人类 JWT 与 Agent Token。
    - **SSE 实时同步 + Outbound Webhook**：网页端零刷新同步，外部工作流实时接收任务解锁、冲突与验收通知。
 
-> **Dogfooding 实战验证**：本仓库的 **`v0.2.0`（任务讨论区）、`v0.3.0`（可视化 DAG 依赖画布）、`v0.4.0`（用户级通用 MCP 工牌 + Alembic 迁移）与 `v0.5.0`（`coop-cli` 本地实测验真 + 一键 Worktree）均通过 `agent-coop-gateway` 自身协作开发完成**——人类作为 PM/Reviewer 在网关发布公共只读契约并拆分隔离领地，**Codex（后端 / CLI）** 与 **Antigravity（前端）** 分别持收窄权限的工牌在独立 Git Worktree 中并行开发、提交交付物并通过人工验收，连续四个版本实现 **零冲突一次合入（`v0.5.0` 21 个文件 +1,633 行，52 项自动化测试：43 项后端 + 9 项 CLI 全部通过）**。
+> **Dogfooding 实战验证**：本仓库的 **`v0.2.0`（任务讨论区）、`v0.3.0`（可视化 DAG 依赖画布）、`v0.4.0`（用户级通用 MCP 工牌 + Alembic 迁移）、`v0.5.0`（`coop-cli` 本地实测验真 + 一键 Worktree）与 `v0.6.0`（中英双语 i18n + 英文 README 与双语 Demo）均通过 `agent-coop-gateway` 自身协作开发完成**——人类作为 PM/Reviewer 在网关发布公共只读契约并拆分隔离领地，**Codex（后端 / CLI / 文档）** 与 **Antigravity（前端）** 分别持收窄权限的工牌在独立 Git Worktree 中并行开发并通过人工验收，连续五个版本实现 **零冲突一次合入（`v0.6.0` 首次由双方全面使用自研 `coop-cli` 提交 `CLI 实测验真` 交付物，22 个文件 +3,505 行，64 项自动化测试：55 项后端 + 9 项 CLI 全部通过）**。
 
 ---
 
@@ -229,7 +239,7 @@ coop submit <TASK_ID> --base main \
 
 ## Roadmap
 
-当前已发布 **`v0.5.0`**，并通过了连续四轮真实双 Agent（Codex + Antigravity）并行开发自举验证。以下能力正在规划中，欢迎提交 Issue 或 PR 共建：
+当前已发布 **`v0.6.0`**，并通过了连续五轮真实双 Agent（Codex + Antigravity）并行开发自举验证。以下能力正在规划中，欢迎提交 Issue 或 PR 共建：
 
 - [x] 多用户多项目隔离、邀请链接、细粒度 RBAC 角色与工牌权限收窄
 - [x] 多级父子任务树、DAG 循环检测、4 道防冲突引擎与 PM 特批豁免
@@ -240,7 +250,7 @@ coop submit <TASK_ID> --base main \
 - [x] 用户级通用 MCP 工牌（一次配置通吃所有项目 + Codex TOML / MCP JSON 双格式导出）
 - [x] Alembic 正式数据库版本迁移脚本（面向生产平滑升级）
 - [x] `coop-cli` 本地实测验真与一键 Worktree（真实 `git diff` / 测试退出码日志采集 + 审核台验真徽章）
-- [ ] 中英双语界面切换（i18n）
+- [x] 中英双语界面切换（i18n）、英文 `README.md` 门面与双语内置 Demo 模板
 - [ ] GitHub / GitLab OAuth 登录与 PR Diff 自动越界校验集成
 - [ ] 可选 BYOK LLM 语义冲突与目标偏离审计插件（接口已预留于 `backend/app/domain/auditor.py`）
 - [ ] Redis Pub/Sub 支持（用于多副本高可用集群部署）与接口限流
