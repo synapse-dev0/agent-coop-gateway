@@ -108,6 +108,7 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
     try {
       const res = await apiFetch<OAuthLinkUrlResponse>(`/api/v1/auth/oauth/${provider}/link-url`, {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify({ next: "/" }),
       });
       window.location.href = res.authorize_url;

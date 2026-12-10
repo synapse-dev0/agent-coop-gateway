@@ -34,6 +34,7 @@ function exchangeOAuthTicket(ticket: string): Promise<ExchangeResponse> {
     "/api/v1/auth/oauth/exchange",
     {
       method: "POST",
+      credentials: "include",
       body: JSON.stringify({ ticket }),
     },
     false
