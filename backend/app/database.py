@@ -70,6 +70,8 @@ def _initialize_schema(connection: Connection) -> None:
         )
         if inspector.has_table("user_notifications") and inspector.has_table("project_git_integrations"):
             verification_revision = "0005_notifications"
+        if inspector.has_table("project_auditor_configs") and inspector.has_table("semantic_audit_runs"):
+            verification_revision = "0006_semantic_auditor"
         if "scope_type" in token_columns:
             from app.models import install_sqlite_default_project_cleanup
 

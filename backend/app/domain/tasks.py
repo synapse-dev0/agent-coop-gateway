@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.auditor import auto_audit
 from app.domain.conflicts import (
     find_out_of_bounds_scopes,
     find_overlapping_scope_pairs,
@@ -648,6 +649,8 @@ async def publish_task_service(
     for ev in extra_events:
         await emit_project_event(db, project.id, ev["type"], ev["data"], actor=actor)
 
+    for published in to_publish:
+        await auto_audit(db, project.id, actor, "task_alignment", published.id)
     all_tasks, all_deps = await _load_project_graph(db, project.id)
     return next(t for t in serialize_tasks(all_tasks, all_deps) if t.id == task.id)
 
@@ -931,6 +934,7 @@ async def submit_deliverable_service(
             blocked_details,
             actor=actor,
         )
+        await auto_audit(db, project.id, actor, "submission_review", sub.id)
         return sub
 
     task.status = "in_review"
@@ -952,6 +956,7 @@ async def submit_deliverable_service(
         {**submission_details, "title": task.title, "submission_id": sub.id},
         actor=actor,
     )
+    await auto_audit(db, project.id, actor, "submission_review", sub.id)
     return sub
 
 

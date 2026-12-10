@@ -160,7 +160,7 @@ async def test_v07_upgrade_preserves_data(tmp_path, monkeypatch, versioned):
         await init_db(engine)
         await init_db(engine)
         async with engine.begin() as conn:
-            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0005_notifications"
+            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0006_semantic_auditor"
             assert await conn.scalar(text("SELECT summary FROM task_submissions")) == "Legacy submission"
             indexes = await conn.run_sync(lambda sync: inspect(sync).get_indexes("user_notifications"))
             assert {i["column_names"][0] for i in indexes} == {"user_id", "project_id", "is_read", "created_at"}
