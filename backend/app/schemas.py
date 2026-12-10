@@ -146,10 +146,21 @@ class AgentTokenCreate(BaseModel):
     permission_overrides: list[str] | None = None
 
 
+class UserAgentTokenCreate(AgentTokenCreate):
+    default_project_id: str | None = None
+
+
+class UserAgentTokenUpdate(BaseModel):
+    default_project_id: str | None = None
+
+
 class AgentTokenOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
-    project_id: str
+    project_id: str | None
+    scope_type: Literal["project", "user"] = "project"
+    default_project_id: str | None = None
+    default_project_name: str | None = None
     user_id: str
     user_display_name: str = ""
     name: str
@@ -167,6 +178,7 @@ class AgentTokenCreatedOut(AgentTokenOut):
     mcp_endpoint: str
     mcp_config_snippet: dict[str, Any]
     rest_api_base: str
+    codex_toml_snippet: str = ""
 
 
 # --- Contracts ---

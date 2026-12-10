@@ -1,9 +1,15 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
+from pathlib import Path
 
+from alembic.config import Config
+from sqlalchemy import Connection, inspect
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
+from alembic import command
 from app.config import settings
+
+ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 
 
 class Base(DeclarativeBase):
@@ -27,8 +33,46 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+def run_migration_transaction(connection: Connection, migrate: Callable[[Connection], None]) -> None:
+    sqlite = connection.dialect.name == "sqlite"
+    foreign_keys_enabled = sqlite and connection.exec_driver_sql("PRAGMA foreign_keys").scalar()
+    if sqlite:
+        if foreign_keys_enabled:
+            # SQLite batch mode replaces the table. Keep referencing rows in place.
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        connection.commit()
+    try:
+        with connection.begin():
+            if sqlite:
+                # Acquire the write lock before inspecting revisions and make DDL transactional.
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
+            elif connection.dialect.name == "postgresql":
+                connection.exec_driver_sql("SELECT pg_advisory_xact_lock(40604, 1)")
+            migrate(connection)
+    finally:
+        if foreign_keys_enabled:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            connection.commit()
+
+
+def _initialize_schema(connection: Connection) -> None:
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["connection"] = connection
+    inspector = inspect(connection)
+    if not inspector.has_table("alembic_version") and inspector.has_table("agent_tokens"):
+        columns = {column["name"] for column in inspector.get_columns("agent_tokens")}
+        if "scope_type" in columns:
+            from app.models import install_sqlite_default_project_cleanup
+
+            install_sqlite_default_project_cleanup(connection)
+            command.stamp(config, "head")
+        else:
+            command.stamp(config, "0001_v03_baseline")
+    command.upgrade(config, "head")
+
+
 async def init_db(target_engine: AsyncEngine | None = None) -> None:
     settings.ensure_dirs()
     eng = target_engine or engine
-    async with eng.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    async with eng.connect() as conn:
+        await conn.run_sync(run_migration_transaction, _initialize_schema)
