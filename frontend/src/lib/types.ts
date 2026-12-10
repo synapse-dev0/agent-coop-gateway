@@ -74,7 +74,10 @@ export interface Invitation {
 
 export interface AgentToken {
   id: string;
-  project_id: string;
+  project_id: string | null;
+  scope_type?: "project" | "user";
+  default_project_id?: string | null;
+  default_project_name?: string | null;
   user_id: string;
   user_display_name: string;
   name: string;
@@ -91,6 +94,7 @@ export interface AgentTokenCreated extends AgentToken {
   raw_token: string;
   mcp_endpoint: string;
   mcp_config_snippet: Record<string, unknown>;
+  codex_toml_snippet?: string;
   rest_api_base: string;
 }
 

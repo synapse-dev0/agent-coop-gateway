@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Bot, CheckCircle2, FolderPlus, KeyRound, LogOut, ShieldAlert, Sparkles, Target, Users } from "lucide-react";
+import { Bot, CheckCircle2, FolderPlus, Globe, KeyRound, LogOut, ShieldAlert, Sparkles, Target, Users } from "lucide-react";
 
+import GlobalAgentTokensModal from "@/components/GlobalAgentTokensModal";
 import { apiFetch, clearAuthSession, getStoredToken, getStoredUser } from "@/lib/api";
 import { ROLE_LABELS, type Project, type User } from "@/lib/types";
 
@@ -28,6 +29,7 @@ export default function HomePage() {
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
   const [seedingTemplate, setSeedingTemplate] = useState<string | null>(null);
   const [demoEnabled, setDemoEnabled] = useState(true);
+  const [showGlobalTokens, setShowGlobalTokens] = useState(false);
 
   const demoCards = [
     {
@@ -159,7 +161,15 @@ export default function HomePage() {
               <div className="text-xs text-slate-500">开放式多人多 Agent 协作指挥部</div>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowGlobalTokens(true)}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-200 transition"
+            >
+              <Globe className="w-4 h-4" />
+              全局 Agent 接入
+            </button>
             {user && (
               <div className="text-right">
                 <div className="text-sm font-medium text-slate-800">{user.display_name}</div>
@@ -458,6 +468,12 @@ export default function HomePage() {
           </div>
         </div>
       )}
+
+      <GlobalAgentTokensModal
+        open={showGlobalTokens}
+        onClose={() => setShowGlobalTokens(false)}
+        projects={projects}
+      />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Bell, Bot, Check, Copy, KeyRound, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { Bell, Bot, Check, Copy, Globe, KeyRound, Plus, Terminal, Trash2, UserPlus, Users } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
 import {
@@ -50,6 +51,7 @@ export default function TeamAgentsTab({
   const [narrowMode, setNarrowMode] = useState<"full" | "readonly" | "custom">("full");
   const [customPerms, setCustomPerms] = useState<string[]>(project.my_permissions);
   const [newlyCreatedToken, setNewlyCreatedToken] = useState<AgentTokenCreated | null>(null);
+  const [snippetTab, setSnippetTab] = useState<"mcp_json" | "codex_toml">("mcp_json");
 
   // Webhook form
   const [whName, setWhName] = useState("");
@@ -114,6 +116,7 @@ export default function TeamAgentsTab({
         }),
       });
       setNewlyCreatedToken(created);
+      setSnippetTab(agentType === "codex" ? "codex_toml" : "mcp_json");
       setTokenName("");
       await onRefresh();
     } catch (err) {
@@ -172,6 +175,25 @@ export default function TeamAgentsTab({
           <p className="text-xs text-slate-500 mt-0.5">
             把签发好的 MCP 配置粘贴到 Claude Code、Cursor、Antigravity 或自建 Agent 里，AI 将自动以你的角色权限参与协作。
           </p>
+        </div>
+
+        <div className="rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+          <div className="space-y-1 text-slate-700">
+            <div className="font-semibold text-indigo-950 flex items-center gap-1.5">
+              <Globe className="w-4 h-4 text-indigo-600 shrink-0" />
+              单项目工牌 vs 跨项目全局工牌
+            </div>
+            <p className="text-slate-600 leading-relaxed">
+              当前页面签发的是<strong className="text-slate-900">单项目工牌（<code>acg_</code>）</strong>，仅限本项目隔离使用；如需一套配置通吃全部参与项目，请使用<strong className="text-slate-900">跨项目全局工牌（<code>acgu_</code>）</strong>，可在项目大厅顶部「全局 Agent 接入」一次配置并按项目动态切换。
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-medium hover:bg-indigo-50 transition"
+          >
+            <Globe className="w-3.5 h-3.5" />
+            前往大厅配置全局工牌 →
+          </Link>
         </div>
 
         <form onSubmit={handleIssueToken} className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
@@ -257,21 +279,67 @@ export default function TeamAgentsTab({
                 复制 Token
               </button>
             </div>
-            <div>
-              <div className="flex items-center justify-between text-xs text-slate-300 mb-1">
-                <span>一键 MCP 配置（粘贴到 Cursor / Claude Code / Antigravity MCP 设置）：</span>
-                <button
-                  onClick={() =>
-                    copyText("mcp-json", JSON.stringify(newlyCreatedToken.mcp_config_snippet, null, 2))
-                  }
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white"
-                >
-                  {copiedId === "mcp-json" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  复制 MCP 配置
-                </button>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="inline-flex rounded-lg bg-slate-900 p-1 border border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setSnippetTab("mcp_json")}
+                    className={`px-3 py-1 rounded-md font-medium transition ${
+                      snippetTab === "mcp_json"
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    MCP JSON（Antigravity / Cursor / Claude Code）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSnippetTab("codex_toml")}
+                    className={`px-3 py-1 rounded-md font-medium transition inline-flex items-center gap-1 ${
+                      snippetTab === "codex_toml"
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    <Terminal className="w-3.5 h-3.5" />
+                    Codex TOML（~/.codex/config.toml）
+                  </button>
+                </div>
+
+                {snippetTab === "mcp_json" ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText("mcp-json", JSON.stringify(newlyCreatedToken.mcp_config_snippet, null, 2))
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white"
+                  >
+                    {copiedId === "mcp-json" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    复制 MCP JSON
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(
+                        "codex-toml",
+                        newlyCreatedToken.codex_toml_snippet?.trim() ||
+                          `[mcp_servers.agent_coop_gateway]\nurl = "${newlyCreatedToken.mcp_endpoint}"\nhttp_headers = { Authorization = "Bearer ${newlyCreatedToken.raw_token}" }`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-indigo-700 hover:bg-indigo-600 text-white"
+                  >
+                    {copiedId === "codex-toml" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    复制 Codex TOML
+                  </button>
+                )}
               </div>
               <pre className="rounded-lg bg-slate-900 p-3 text-xs overflow-x-auto text-sky-200">
-                {JSON.stringify(newlyCreatedToken.mcp_config_snippet, null, 2)}
+                {snippetTab === "mcp_json"
+                  ? JSON.stringify(newlyCreatedToken.mcp_config_snippet, null, 2)
+                  : newlyCreatedToken.codex_toml_snippet?.trim() ||
+                    `[mcp_servers.agent_coop_gateway]\nurl = "${newlyCreatedToken.mcp_endpoint}"\nhttp_headers = { Authorization = "Bearer ${newlyCreatedToken.raw_token}" }`}
               </pre>
             </div>
             <div className="text-xs text-slate-400">
