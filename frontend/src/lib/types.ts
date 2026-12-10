@@ -177,6 +177,23 @@ export interface ConflictRecord {
   resolved_at: string | null;
 }
 
+export type VerificationSource = "self_reported" | "cli_verified";
+
+export interface VerificationMetadata {
+  cli_version?: string | null;
+  base_ref?: string | null;
+  git_branch?: string | null;
+  git_commit_sha?: string | null;
+  diff_files_count?: number | null;
+  diff_stat?: string | null;
+  test_command?: string | null;
+  test_exit_code?: number | null;
+  test_passed?: boolean | null;
+  test_output_tail?: string | null;
+  verified_at?: string | null;
+  [key: string]: unknown;
+}
+
 export interface Submission {
   id: string;
   project_id: string;
@@ -196,6 +213,8 @@ export interface Submission {
   waiver_reason: string | null;
   waived_at: string | null;
   evidence_items: { criteria_id: string; note: string; artifact_url?: string | null }[];
+  verification_source?: VerificationSource;
+  verification_metadata?: VerificationMetadata | null;
   status: string;
   created_at: string;
 }
