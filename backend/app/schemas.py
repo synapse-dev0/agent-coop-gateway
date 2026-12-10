@@ -282,6 +282,49 @@ class TaskOut(BaseModel):
     is_lease_expired: bool = False
 
 
+class TaskDagNode(BaseModel):
+    id: str
+    parent_id: str | None
+    title: str
+    status: str
+    priority: str
+    is_leaf: bool
+    exclusive_scopes: list[str]
+    claimed_by_user_id: str | None
+    claimed_by_user_name: str | None
+    depends_on_task_ids: list[str]
+    child_ids: list[str]
+    layer: int
+    lane: int
+    in_conflict: bool
+    is_critical_path: bool
+
+
+class TaskDagEdge(BaseModel):
+    id: str
+    source: str
+    target: str
+    edge_type: Literal["dependency", "hierarchy", "conflict"]
+    label: str
+    is_satisfied: bool
+
+
+class TaskDagSummary(BaseModel):
+    total_nodes: int
+    leaf_nodes: int
+    dependency_edges: int
+    conflict_edges: int
+    max_layer: int
+    has_cycle: bool
+    critical_path_task_ids: list[str]
+
+
+class TaskDagOut(BaseModel):
+    nodes: list[TaskDagNode]
+    edges: list[TaskDagEdge]
+    summary: TaskDagSummary
+
+
 class ConflictDetail(BaseModel):
     conflict_type: str
     task_id: str
