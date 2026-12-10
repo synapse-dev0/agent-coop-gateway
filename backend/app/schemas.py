@@ -845,3 +845,46 @@ class SemanticAuditRunOut(AuditorAssessment):
     @classmethod
     def set_utc_timezone(cls, value: datetime) -> datetime:
         return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+# --- Production runtime status ---
+class SystemDatabaseOut(BaseModel):
+    dialect: str
+    connected: bool
+    alembic_revision: str | None
+
+
+class SystemPubSubOut(BaseModel):
+    mode: Literal["memory", "redis"]
+    connected: bool
+    instance_id: str
+
+
+class SystemRateLimitOut(BaseModel):
+    enabled: bool
+    backend: Literal["memory", "redis"]
+    default_rpm: int
+    auth_rpm: int
+    webhook_rpm: int
+
+
+class SystemOAuthOut(BaseModel):
+    github_configured: bool
+    gitlab_configured: bool
+
+
+class SystemSecurityOut(BaseModel):
+    demo_enabled: bool
+    using_default_jwt_secret: bool
+    trust_proxy_headers: bool
+    warnings: list[Literal["default_jwt_secret", "demo_enabled", "redis_disconnected", "rate_limit_disabled"]]
+
+
+class SystemStatusOut(BaseModel):
+    version: str
+    service: str
+    database: SystemDatabaseOut
+    pubsub: SystemPubSubOut
+    rate_limit: SystemRateLimitOut
+    oauth: SystemOAuthOut
+    security: SystemSecurityOut
