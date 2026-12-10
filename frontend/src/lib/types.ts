@@ -380,3 +380,72 @@ export interface TaskDagOut {
   edges: TaskDagEdge[];
   summary: TaskDagSummary;
 }
+
+export type NotificationSeverity = "info" | "warning" | "error" | "success";
+
+export type NotificationTargetTab = "overview" | "tasks" | "contracts" | "reviews" | "team";
+
+export interface NotificationItem {
+  id: string;
+  user_id: string;
+  project_id: string;
+  project_name: string;
+  task_id: string | null;
+  event_type: string;
+  severity: NotificationSeverity | string;
+  title: string;
+  message: string;
+  target_tab: NotificationTargetTab | string;
+  payload: Record<string, unknown>;
+  is_read: boolean;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationListResponse {
+  unread_count: number;
+  items: NotificationItem[];
+}
+
+export interface NotificationReadAllResponse {
+  marked_count: number;
+}
+
+export interface ProjectReportStats {
+  total_tasks: number;
+  leaf_tasks: number;
+  done_tasks: number;
+  in_review_tasks: number;
+  in_progress_tasks: number;
+  blocked_tasks: number;
+  completion_percent: number;
+  total_submissions: number;
+  cli_verified_submissions: number;
+  ci_verified_submissions: number;
+  self_reported_submissions: number;
+  total_conflicts: number;
+  open_conflicts: number;
+  waived_conflicts: number;
+  total_comments: number;
+  unresolved_blockers: number;
+}
+
+export interface ProjectReportContributor {
+  user_id: string;
+  display_name: string;
+  agent_names: string[];
+  tasks_completed: number;
+  submissions_count: number;
+  reviews_count: number;
+}
+
+export interface ProjectReportResponse {
+  project_id: string;
+  project_name: string;
+  lang: "zh" | "en";
+  generated_at: string;
+  filename: string;
+  summary_stats: ProjectReportStats;
+  contributors: ProjectReportContributor[];
+  markdown: string;
+}

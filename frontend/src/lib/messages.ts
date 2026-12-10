@@ -1,3 +1,5 @@
+import type { NotificationItem } from "@/lib/types";
+
 export type Locale = "zh" | "en";
 
 const zh = {
@@ -641,6 +643,98 @@ const zh = {
   "github.workflowDesc": "将该工作流提交到仓库的 .github/workflows/coop-gate.yml，并在仓库 Secrets 中配置 COOP_GATEWAY_URL 与 COOP_TOKEN，即可自动执行范围门禁与 CI 验真上报。",
   "github.copyWorkflow": "复制工作流 YAML",
   "github.openRepo": "打开 GitHub 仓库",
+
+  // Notifications Center
+  "notifications.bellAria": "站内实时通知（{count} 条未读）",
+  "notifications.bellTitle": "站内实时通知",
+  "notifications.drawerTitle": "站内通知中心",
+  "notifications.live": "实时推送",
+  "notifications.reconnecting": "重连中",
+  "notifications.filterAll": "全部",
+  "notifications.filterUnread": "仅未读",
+  "notifications.markAllRead": "全部标记已读",
+  "notifications.markingAll": "处理中...",
+  "notifications.loading": "正在加载通知...",
+  "notifications.loadFailed": "加载通知失败",
+  "notifications.actionFailed": "操作通知失败",
+  "notifications.emptyAll": "暂无站内通知",
+  "notifications.emptyAllDesc": "当冲突告警、Agent 交作业、CI 结果回写或任务状态变化时，将在此实时提醒。",
+  "notifications.emptyUnread": "没有未读通知",
+  "notifications.emptyUnreadDesc": "所有协作动态均已阅读完毕。",
+  "notifications.unreadDotAria": "未读通知",
+  "notifications.unknownProject": "协作项目",
+  "notifications.timeJustNow": "刚刚",
+  "notifications.timeMinutesAgo": "{count} 分钟前",
+  "notifications.timeHoursAgo": "{count} 小时前",
+  "notifications.timeDaysAgo": "{count} 天前",
+  "notifications.tab.overview": "驾驶舱",
+  "notifications.tab.tasks": "任务树",
+  "notifications.tab.contracts": "图纸与冲突",
+  "notifications.tab.reviews": "验收台",
+  "notifications.tab.team": "成员与 Agent",
+  "notifications.event.conflictDetected.title": "检测到冲突或越界风险",
+  "notifications.event.conflictDetected.body": "任务「{task}」触发冲突检测，涉及范围：{scopes}",
+  "notifications.event.conflictDetected.bodyNoScopes": "任务「{task}」触发冲突或领地重叠告警，请前往图纸与冲突处理。",
+  "notifications.event.taskRejected.title": "任务验收被打回",
+  "notifications.event.taskRejected.body": "任务「{task}」已被打回修改：{detail}",
+  "notifications.event.taskRejected.bodyNoDetail": "任务「{task}」已被打回，请查看评审意见并重新提交。",
+  "notifications.event.submissionCreated.title": "收到新的交付物待验收",
+  "notifications.event.submissionCreated.body": "任务「{task}」提交了新交付物：{detail}",
+  "notifications.event.submissionCreated.bodyNoDetail": "任务「{task}」已提交新交付物，请前往验收工作台核对。",
+  "notifications.event.commentBlocker.title": "任务收到阻塞求助",
+  "notifications.event.commentBlocker.body": "任务「{task}」上报阻塞：{detail}",
+  "notifications.event.commentBlocker.bodyNoDetail": "任务「{task}」新增一条阻塞求助留言。",
+  "notifications.event.commentContract.title": "收到契约变更请求",
+  "notifications.event.commentContract.body": "任务「{task}」发起契约变更请求：{detail}",
+  "notifications.event.commentContract.bodyNoDetail": "任务「{task}」新增一条公共契约变更请求。",
+  "notifications.event.commentDefault.title": "任务收到新留言",
+  "notifications.event.commentDefault.body": "任务「{task}」有新讨论：{detail}",
+  "notifications.event.commentDefault.bodyNoDetail": "任务「{task}」新增一条讨论留言。",
+  "notifications.event.ciFailed.title": "CI 自动验真失败",
+  "notifications.event.ciFailed.body": "任务「{task}」的 CI 检查未通过（{source}），请查看构建日志。",
+  "notifications.event.ciPassed.title": "CI 自动验真通过",
+  "notifications.event.ciPassed.body": "任务「{task}」的 CI 检查已通过（{source}）。",
+  "notifications.event.leaseStalled.title": "任务租约超时告警",
+  "notifications.event.leaseStalled.body": "任务「{task}」租约已超时且处于停滞状态，请关注或由 PM 协调解锁。",
+  "notifications.event.leaseAutoReleased.title": "任务租约已自动释放",
+  "notifications.event.leaseAutoReleased.body": "任务「{task}」因租约超时已自动释放锁定，现可重新认领。",
+
+  // Project Retrospective Report Modal
+  "report.exportBtn": "导出复盘报告",
+  "report.modalTitle": "项目双语复盘报告",
+  "report.modalSubtitle": "汇总项目完成率、CLI/CI 验真分布、人-Agent 贡献排行与阻塞冲突台账",
+  "report.langLabel": "报告语言",
+  "report.langZh": "中文",
+  "report.langEn": "English",
+  "report.generatedAt": "生成时间：{time}",
+  "report.copyMarkdown": "一键复制 Markdown",
+  "report.copiedMarkdown": "已复制 Markdown",
+  "report.downloadMd": "下载 .md 文件",
+  "report.loading": "正在生成项目复盘报告...",
+  "report.loadFailed": "加载项目复盘报告失败",
+  "report.copyFailed": "复制失败，请手动全选复制",
+  "report.statsCompletion": "总目标完成度",
+  "report.statsCompletionDetail": "叶子完成 {done} / {leaf}（共 {total} 个任务）",
+  "report.statsInFlow": "进行中 {inProgress} · 待验收 {inReview} · 阻塞 {blocked}",
+  "report.statsVerification": "交付与验真分布",
+  "report.statsTotalSubmissions": "共 {total} 次交付",
+  "report.statsCliVerified": "CLI 实测：{count}",
+  "report.statsCiVerified": "CI 自动：{count}",
+  "report.statsSelfReported": "手动上报：{count}",
+  "report.statsConflicts": "冲突与阻塞概览",
+  "report.statsConflictsDetail": "累计冲突 {total}（开放 {open} · 已豁免 {waived}）",
+  "report.statsCommentsDetail": "累计讨论 {comments} · 未解决阻塞 {blockers}",
+  "report.contributorsTitle": "人 & Agent 贡献明细",
+  "report.contributorsEmpty": "暂无成员贡献数据",
+  "report.colContributor": "协作成员",
+  "report.colAgents": "使用的 Agent",
+  "report.colCompleted": "完成任务",
+  "report.colSubmissions": "提交次数",
+  "report.colReviews": "验收次数",
+  "report.noAgents": "仅网页本人操作",
+  "report.markdownPreviewTitle": "Markdown 复盘正文预览",
+  "report.previewModeRendered": "富文本预览",
+  "report.previewModeRaw": "原始 Markdown",
 } as const;
 
 export type TranslationKey = keyof typeof zh;
@@ -1285,9 +1379,247 @@ const en: Record<TranslationKey, string> = {
   "github.workflowDesc": "Commit this workflow to .github/workflows/coop-gate.yml and configure COOP_GATEWAY_URL and COOP_TOKEN in repository secrets to automate scope gating and CI verification.",
   "github.copyWorkflow": "Copy Workflow YAML",
   "github.openRepo": "Open GitHub Repo",
+
+  // Notifications Center
+  "notifications.bellAria": "Real-time notifications ({count} unread)",
+  "notifications.bellTitle": "Notifications",
+  "notifications.drawerTitle": "Notification Center",
+  "notifications.live": "Live",
+  "notifications.reconnecting": "Reconnecting",
+  "notifications.filterAll": "All",
+  "notifications.filterUnread": "Unread",
+  "notifications.markAllRead": "Mark all read",
+  "notifications.markingAll": "Marking...",
+  "notifications.loading": "Loading notifications...",
+  "notifications.loadFailed": "Failed to load notifications",
+  "notifications.actionFailed": "Failed to update notification",
+  "notifications.emptyAll": "No notifications yet",
+  "notifications.emptyAllDesc": "Real-time alerts for conflicts, agent submissions, CI updates, and task changes will appear here.",
+  "notifications.emptyUnread": "No unread notifications",
+  "notifications.emptyUnreadDesc": "You are all caught up.",
+  "notifications.unreadDotAria": "Unread notification",
+  "notifications.unknownProject": "Project",
+  "notifications.timeJustNow": "Just now",
+  "notifications.timeMinutesAgo": "{count}m ago",
+  "notifications.timeHoursAgo": "{count}h ago",
+  "notifications.timeDaysAgo": "{count}d ago",
+  "notifications.tab.overview": "Overview",
+  "notifications.tab.tasks": "Tasks",
+  "notifications.tab.contracts": "Contracts & Conflicts",
+  "notifications.tab.reviews": "Reviews",
+  "notifications.tab.team": "Team & Agents",
+  "notifications.event.conflictDetected.title": "Conflict or scope violation detected",
+  "notifications.event.conflictDetected.body": "Task \"{task}\" triggered a conflict check ({scopes}).",
+  "notifications.event.conflictDetected.bodyNoScopes": "Task \"{task}\" triggered a conflict or scope overlap alert. Check Contracts & Conflicts.",
+  "notifications.event.taskRejected.title": "Task rejected in review",
+  "notifications.event.taskRejected.body": "Task \"{task}\" was rejected: {detail}",
+  "notifications.event.taskRejected.bodyNoDetail": "Task \"{task}\" was rejected. Review feedback and resubmit.",
+  "notifications.event.submissionCreated.title": "New deliverable awaiting review",
+  "notifications.event.submissionCreated.body": "Task \"{task}\" has a new submission: {detail}",
+  "notifications.event.submissionCreated.bodyNoDetail": "Task \"{task}\" has a new deliverable ready for review.",
+  "notifications.event.commentBlocker.title": "Blocker reported on task",
+  "notifications.event.commentBlocker.body": "Task \"{task}\" blocker: {detail}",
+  "notifications.event.commentBlocker.bodyNoDetail": "A new blocker comment was posted on task \"{task}\".",
+  "notifications.event.commentContract.title": "Contract change request",
+  "notifications.event.commentContract.body": "Task \"{task}\" requested a contract change: {detail}",
+  "notifications.event.commentContract.bodyNoDetail": "A new contract change request was posted on task \"{task}\".",
+  "notifications.event.commentDefault.title": "New comment on task",
+  "notifications.event.commentDefault.body": "New comment on task \"{task}\": {detail}",
+  "notifications.event.commentDefault.bodyNoDetail": "A new comment was posted on task \"{task}\".",
+  "notifications.event.ciFailed.title": "CI verification failed",
+  "notifications.event.ciFailed.body": "CI checks failed for task \"{task}\" ({source}). Inspect the run logs.",
+  "notifications.event.ciPassed.title": "CI verification passed",
+  "notifications.event.ciPassed.body": "CI checks passed for task \"{task}\" ({source}).",
+  "notifications.event.leaseStalled.title": "Task lease stalled",
+  "notifications.event.leaseStalled.body": "Task \"{task}\" lease expired and is stalled. Coordinate or unlock via PM.",
+  "notifications.event.leaseAutoReleased.title": "Task lease auto-released",
+  "notifications.event.leaseAutoReleased.body": "Task \"{task}\" lease timed out and was auto-released for re-claiming.",
+
+  // Project Retrospective Report Modal
+  "report.exportBtn": "Export Report",
+  "report.modalTitle": "Bilingual Project Retrospective Report",
+  "report.modalSubtitle": "Summarizes completion metrics, CLI/CI verification breakdown, human & Agent contributions, and conflict/blocker logs",
+  "report.langLabel": "Report Language",
+  "report.langZh": "中文",
+  "report.langEn": "English",
+  "report.generatedAt": "Generated: {time}",
+  "report.copyMarkdown": "Copy Markdown",
+  "report.copiedMarkdown": "Markdown Copied",
+  "report.downloadMd": "Download .md",
+  "report.loading": "Generating project retrospective report...",
+  "report.loadFailed": "Failed to load project retrospective report",
+  "report.copyFailed": "Copy failed, please copy manually",
+  "report.statsCompletion": "Overall Completion",
+  "report.statsCompletionDetail": "{done} / {leaf} leaf tasks done ({total} total)",
+  "report.statsInFlow": "{inProgress} in progress · {inReview} in review · {blocked} blocked",
+  "report.statsVerification": "Submissions & Verification",
+  "report.statsTotalSubmissions": "{total} total submissions",
+  "report.statsCliVerified": "CLI Verified: {count}",
+  "report.statsCiVerified": "CI Verified: {count}",
+  "report.statsSelfReported": "Self-Reported: {count}",
+  "report.statsConflicts": "Conflicts & Blockers",
+  "report.statsConflictsDetail": "{total} conflicts ({open} open · {waived} waived)",
+  "report.statsCommentsDetail": "{comments} comments · {blockers} unresolved blockers",
+  "report.contributorsTitle": "Human & Agent Contributors",
+  "report.contributorsEmpty": "No contributor activity recorded yet",
+  "report.colContributor": "Contributor",
+  "report.colAgents": "Agents Used",
+  "report.colCompleted": "Tasks Done",
+  "report.colSubmissions": "Submissions",
+  "report.colReviews": "Reviews",
+  "report.noAgents": "Web UI only",
+  "report.markdownPreviewTitle": "Markdown Report Preview",
+  "report.previewModeRendered": "Rendered Preview",
+  "report.previewModeRaw": "Raw Markdown",
 };
 
 export const MESSAGES: Record<Locale, Record<TranslationKey, string>> = {
   zh,
   en,
 };
+
+const TAB_LABEL_KEYS: Record<string, TranslationKey> = {
+  overview: "notifications.tab.overview",
+  tasks: "notifications.tab.tasks",
+  contracts: "notifications.tab.contracts",
+  reviews: "notifications.tab.reviews",
+  team: "notifications.tab.team",
+};
+
+export function getNotificationTabLabelKey(targetTab: string): TranslationKey {
+  return TAB_LABEL_KEYS[targetTab] ?? "notifications.tab.overview";
+}
+
+function interpolateMessage(template: string, params: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
+    Object.prototype.hasOwnProperty.call(params, key) ? String(params[key]) : `{${key}}`
+  );
+}
+
+function pickFirstString(payload: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const val = payload[key];
+    if (typeof val === "string" && val.trim()) {
+      return val.trim();
+    }
+  }
+  return "";
+}
+
+function pickScopes(payload: Record<string, unknown>): string {
+  const candidates = [payload.out_of_bounds_scopes, payload.overlapping_scopes, payload.changed_scopes];
+  for (const cand of candidates) {
+    if (Array.isArray(cand) && cand.length > 0) {
+      return cand.map((item) => String(item)).join(", ");
+    }
+  }
+  if (Array.isArray(payload.conflicts) && payload.conflicts.length > 0) {
+    const first = payload.conflicts[0] as Record<string, unknown> | undefined;
+    if (first && Array.isArray(first.overlapping_scopes) && first.overlapping_scopes.length > 0) {
+      return first.overlapping_scopes.map((item) => String(item)).join(", ");
+    }
+  }
+  return "";
+}
+
+export function formatNotificationContent(
+  item: Pick<NotificationItem, "event_type" | "title" | "message" | "payload">,
+  locale: Locale
+): { title: string; message: string } {
+  const dict = MESSAGES[locale];
+  const payload = item.payload && typeof item.payload === "object" ? item.payload : {};
+
+  const taskLabel =
+    pickFirstString(payload, ["title", "task_title", "task_name", "task_id"]) ||
+    (locale === "en" ? "Untitled task" : "相关任务");
+  const scopes = pickScopes(payload);
+  const detail = pickFirstString(payload, ["comment", "content", "summary", "reason"]);
+  const source =
+    pickFirstString(payload, ["workflow_name", "repo_full_name", "ci_provider"]) || "GitHub Actions";
+
+  let titleKey: TranslationKey | null = null;
+  let bodyKey: TranslationKey | null = null;
+  let params: Record<string, string | number> = { task: taskLabel, scopes, detail, source };
+
+  switch (item.event_type) {
+    case "conflict.detected": {
+      titleKey = "notifications.event.conflictDetected.title";
+      bodyKey = scopes
+        ? "notifications.event.conflictDetected.body"
+        : "notifications.event.conflictDetected.bodyNoScopes";
+      break;
+    }
+    case "task.rejected": {
+      titleKey = "notifications.event.taskRejected.title";
+      bodyKey = detail
+        ? "notifications.event.taskRejected.body"
+        : "notifications.event.taskRejected.bodyNoDetail";
+      break;
+    }
+    case "submission.created": {
+      titleKey = "notifications.event.submissionCreated.title";
+      bodyKey = detail
+        ? "notifications.event.submissionCreated.body"
+        : "notifications.event.submissionCreated.bodyNoDetail";
+      break;
+    }
+    case "task.comment_created": {
+      const commentType = pickFirstString(payload, ["comment_type"]);
+      if (commentType === "blocker") {
+        titleKey = "notifications.event.commentBlocker.title";
+        bodyKey = detail
+          ? "notifications.event.commentBlocker.body"
+          : "notifications.event.commentBlocker.bodyNoDetail";
+      } else if (commentType === "contract_change_request") {
+        titleKey = "notifications.event.commentContract.title";
+        bodyKey = detail
+          ? "notifications.event.commentContract.body"
+          : "notifications.event.commentContract.bodyNoDetail";
+      } else {
+        titleKey = "notifications.event.commentDefault.title";
+        bodyKey = detail
+          ? "notifications.event.commentDefault.body"
+          : "notifications.event.commentDefault.bodyNoDetail";
+      }
+      break;
+    }
+    case "submission.ci_updated": {
+      const ciStatus = pickFirstString(payload, ["ci_status"]);
+      if (ciStatus === "failed") {
+        titleKey = "notifications.event.ciFailed.title";
+        bodyKey = "notifications.event.ciFailed.body";
+      } else {
+        titleKey = "notifications.event.ciPassed.title";
+        bodyKey = "notifications.event.ciPassed.body";
+      }
+      break;
+    }
+    case "task.lease_stalled": {
+      titleKey = "notifications.event.leaseStalled.title";
+      bodyKey = "notifications.event.leaseStalled.body";
+      break;
+    }
+    case "task.lease_auto_released": {
+      titleKey = "notifications.event.leaseAutoReleased.title";
+      bodyKey = "notifications.event.leaseAutoReleased.body";
+      break;
+    }
+    default:
+      params = {};
+      break;
+  }
+
+  if (locale === "zh") {
+    const localizedTitle =
+      item.title.trim() || (titleKey ? dict[titleKey] : item.event_type);
+    const localizedMessage =
+      item.message.trim() || (bodyKey ? interpolateMessage(dict[bodyKey], params) : "");
+    return { title: localizedTitle, message: localizedMessage };
+  }
+
+  const localizedTitle = titleKey ? dict[titleKey] : item.title || item.event_type;
+  const localizedMessage = bodyKey
+    ? interpolateMessage(dict[bodyKey], params)
+    : item.message || "";
+  return { title: localizedTitle, message: localizedMessage };
+}
