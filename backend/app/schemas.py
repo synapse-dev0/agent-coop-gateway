@@ -641,3 +641,74 @@ class AuditLogOut(BaseModel):
     resource_id: str | None
     details: dict[str, Any]
     created_at: datetime
+
+
+# --- Notification inbox and project retrospective ---
+NotificationSeverity = Literal["info", "warning", "error", "success"]
+NotificationTargetTab = Literal["overview", "tasks", "contracts", "reviews", "team"]
+
+
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str
+    user_id: str
+    project_id: str
+    project_name: str = ""
+    task_id: str | None = None
+    event_type: str
+    severity: str
+    title: str
+    message: str
+    target_tab: str
+    payload: dict[str, Any]
+    is_read: bool
+    created_at: datetime
+    read_at: datetime | None = None
+
+
+class NotificationListOut(BaseModel):
+    unread_count: int
+    items: list[NotificationOut]
+
+
+class NotificationReadAllOut(BaseModel):
+    marked_count: int
+
+
+class ProjectReportStats(BaseModel):
+    total_tasks: int
+    leaf_tasks: int
+    done_tasks: int
+    in_review_tasks: int
+    in_progress_tasks: int
+    blocked_tasks: int
+    completion_percent: float
+    total_submissions: int
+    cli_verified_submissions: int
+    ci_verified_submissions: int
+    self_reported_submissions: int
+    total_conflicts: int
+    open_conflicts: int
+    waived_conflicts: int
+    total_comments: int
+    unresolved_blockers: int
+
+
+class ProjectReportContributor(BaseModel):
+    user_id: str
+    display_name: str
+    agent_names: list[str]
+    tasks_completed: int
+    submissions_count: int
+    reviews_count: int
+
+
+class ProjectReportOut(BaseModel):
+    project_id: str
+    project_name: str
+    lang: Literal["zh", "en"]
+    generated_at: datetime
+    filename: str
+    summary_stats: ProjectReportStats
+    contributors: list[ProjectReportContributor]
+    markdown: str

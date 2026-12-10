@@ -268,7 +268,7 @@ async def test_upgrade_v06_retains_submissions_and_creates_integration_table(tmp
 
         await init_db(engine)
         async with engine.begin() as conn:
-            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0004_github_integration"
+            assert await conn.scalar(text("SELECT version_num FROM alembic_version")) == "0005_notifications"
             assert await conn.scalar(text("SELECT summary FROM task_submissions")) == "Legacy submission"
             indexes = await conn.run_sync(lambda sync: inspect(sync).get_indexes("project_git_integrations"))
             assert any(index["unique"] and index["column_names"] == ["project_id"] for index in indexes)

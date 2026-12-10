@@ -64,8 +64,12 @@ def _initialize_schema(connection: Connection) -> None:
         submission_columns = {column["name"] for column in inspector.get_columns("task_submissions")}
         has_verification = "verification_source" in submission_columns
         verification_revision = (
-            "head" if inspector.has_table("project_git_integrations") else "0003_submission_cli_verification"
+            "0004_github_integration"
+            if inspector.has_table("project_git_integrations")
+            else "0003_submission_cli_verification"
         )
+        if inspector.has_table("user_notifications") and inspector.has_table("project_git_integrations"):
+            verification_revision = "0005_notifications"
         if "scope_type" in token_columns:
             from app.models import install_sqlite_default_project_cleanup
 

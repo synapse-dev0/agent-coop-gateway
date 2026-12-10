@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -11,6 +12,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    false,
     inspect,
     true,
 )
@@ -406,3 +408,57 @@ class AuditLog(Base):
     resource_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class UserNotification(Base):
+    __tablename__ = "user_notifications"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    task_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True
+    )
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), default="info", server_default="info", nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    target_tab: Mapped[str] = mapped_column(String(32), default="overview", server_default="overview", nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+_SQLITE_NOTIFICATION_TRIGGERS = {
+    "user_notifications_delete_user": """
+        AFTER DELETE ON users
+        BEGIN DELETE FROM user_notifications WHERE user_id = OLD.id; END
+    """,
+    "user_notifications_delete_project": """
+        AFTER DELETE ON projects
+        BEGIN DELETE FROM user_notifications WHERE project_id = OLD.id; END
+    """,
+    "user_notifications_clear_task": """
+        AFTER DELETE ON tasks
+        BEGIN UPDATE user_notifications SET task_id = NULL WHERE task_id = OLD.id; END
+    """,
+}
+
+
+@event.listens_for(Base.metadata, "after_create")
+def _install_sqlite_notification_triggers(_metadata, connection: Connection, **_kwargs) -> None:
+    if connection.dialect.name == "sqlite" and inspect(connection).has_table(UserNotification.__tablename__):
+        for name, body in _SQLITE_NOTIFICATION_TRIGGERS.items():
+            connection.exec_driver_sql(f"CREATE TRIGGER IF NOT EXISTS {name} {body}")
+
+
+@event.listens_for(UserNotification.__table__, "before_drop")
+def _drop_sqlite_notification_triggers(_table, connection: Connection, **_kwargs) -> None:
+    if connection.dialect.name == "sqlite":
+        for name in _SQLITE_NOTIFICATION_TRIGGERS:
+            connection.exec_driver_sql(f"DROP TRIGGER IF EXISTS {name}")
