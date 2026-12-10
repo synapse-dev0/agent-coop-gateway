@@ -4,9 +4,18 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Languages } from "lucide-react";
 
 import { MESSAGES, type Locale, type TranslationKey } from "@/lib/messages";
-import type { TaskCommentType } from "@/lib/types";
+import type { TaskCommentType, TaskItem } from "@/lib/types";
 
 export type { Locale, TranslationKey };
+
+export interface ConflictMessageInput {
+  conflict_type: string;
+  task_id?: string | null;
+  related_task_id?: string | null;
+  related_task_title?: string | null;
+  overlapping_scopes?: string[];
+  message?: string;
+}
 
 export const LOCALE_STORAGE_KEY = "acg_locale";
 
@@ -31,6 +40,10 @@ interface I18nContextValue {
   getRoleLabel: (role: string, short?: boolean) => string;
   getStatusMeta: (status: string) => StatusMeta;
   getCommentTypeMeta: (type: TaskCommentType) => CommentTypeMeta;
+  formatConflictMessage: (
+    conflict: ConflictMessageInput,
+    taskMap?: Map<string, Pick<TaskItem, "title" | "exclusive_scopes">>
+  ) => string;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -217,6 +230,41 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     [t]
   );
 
+  const formatConflictMessage = useCallback(
+    (
+      conflict: ConflictMessageInput,
+      taskMap?: Map<string, Pick<TaskItem, "title" | "exclusive_scopes">>
+    ): string => {
+      if (locale === "zh" && conflict.message) {
+        return conflict.message;
+      }
+      const fallback = t("conflicts.unknownTask");
+      const primaryTask = conflict.task_id ? taskMap?.get(conflict.task_id) : undefined;
+      const relatedTask = conflict.related_task_id ? taskMap?.get(conflict.related_task_id) : undefined;
+      const primary = primaryTask?.title || conflict.task_id || fallback;
+      const related = conflict.related_task_title || relatedTask?.title || conflict.related_task_id || fallback;
+      const scopes = (conflict.overlapping_scopes || []).join(", ");
+
+      switch (conflict.conflict_type) {
+        case "scope_overlap":
+          return t("conflicts.msgScopeOverlap", { primary, related, scopes });
+        case "parent_scope_violation":
+          return t("conflicts.msgParentScopeViolation", { primary, related, scopes });
+        case "cycle_dependency":
+          return t("conflicts.msgCycleDependency");
+        case "out_of_bounds_change": {
+          const allowed = primaryTask?.exclusive_scopes?.join(", ");
+          return allowed
+            ? t("conflicts.msgOutOfBoundsWithAllowed", { primary, scopes, allowed })
+            : t("conflicts.msgOutOfBounds", { primary, scopes });
+        }
+        default:
+          return conflict.message || conflict.conflict_type;
+      }
+    },
+    [locale, t]
+  );
+
   const value = useMemo<I18nContextValue>(
     () => ({
       locale,
@@ -227,8 +275,19 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       getRoleLabel,
       getStatusMeta,
       getCommentTypeMeta,
+      formatConflictMessage,
     }),
-    [locale, setLocale, toggleLocale, t, formatDateTime, getRoleLabel, getStatusMeta, getCommentTypeMeta]
+    [
+      locale,
+      setLocale,
+      toggleLocale,
+      t,
+      formatDateTime,
+      getRoleLabel,
+      getStatusMeta,
+      getCommentTypeMeta,
+      formatConflictMessage,
+    ]
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

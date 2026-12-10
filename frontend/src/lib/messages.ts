@@ -373,6 +373,12 @@ const zh = {
   "conflicts.statusResolved": "已解决",
   "conflicts.statusBlocked": "拦截记录",
   "conflicts.resolutionNote": "处理说明：{note}",
+  "conflicts.unknownTask": "未命名任务",
+  "conflicts.msgScopeOverlap": "并行任务「{primary}」与「{related}」存在领地重叠：{scopes}。请切分领地，或为两者添加先后依赖关系。",
+  "conflicts.msgParentScopeViolation": "子任务「{primary}」的领地 {scopes} 超出了父任务「{related}」划定的领地范围。",
+  "conflicts.msgCycleDependency": "检测到循环依赖：任务之间不能形成互相等待的闭环。",
+  "conflicts.msgOutOfBoundsWithAllowed": "任务「{primary}」提交的改动包含越界路径/标签：{scopes}（允许领地：{allowed}）。",
+  "conflicts.msgOutOfBounds": "任务「{primary}」提交的改动包含越界路径/标签：{scopes}。",
 
   // Reviews Tab
   "reviews.cliVerified": "CLI 实测验真",
@@ -952,6 +958,12 @@ const en: Record<TranslationKey, string> = {
   "conflicts.statusResolved": "Resolved",
   "conflicts.statusBlocked": "Blocked",
   "conflicts.resolutionNote": "Resolution: {note}",
+  "conflicts.unknownTask": "Unknown task",
+  "conflicts.msgScopeOverlap": 'Parallel tasks "{primary}" and "{related}" have overlapping exclusive scopes: {scopes}. Split their scopes or add a dependency between them.',
+  "conflicts.msgParentScopeViolation": 'Subtask "{primary}" declares scopes [{scopes}] outside its parent task "{related}".',
+  "conflicts.msgCycleDependency": "Dependency cycle detected: tasks cannot form a circular waiting loop.",
+  "conflicts.msgOutOfBoundsWithAllowed": 'Task "{primary}" submitted out-of-bounds changes: {scopes} (allowed scopes: {allowed}).',
+  "conflicts.msgOutOfBounds": 'Task "{primary}" submitted out-of-bounds changes: {scopes}.',
 
   // Reviews Tab
   "reviews.cliVerified": "CLI Verified",

@@ -271,6 +271,7 @@ export default function ProjectWorkspacePage() {
             project={project}
             contracts={contracts}
             conflicts={conflicts}
+            tasks={tasks}
             onRefresh={loadAll}
           />
         )}

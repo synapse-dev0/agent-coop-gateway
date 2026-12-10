@@ -40,7 +40,7 @@ interface Props {
 }
 
 export default function TasksTab({ project, tasks, members, onRefresh, refreshTick = 0 }: Props) {
-  const { t, getStatusMeta } = useI18n();
+  const { locale, t, getStatusMeta, formatConflictMessage } = useI18n();
 
   const canDraft = project.my_permissions.includes("task:draft") || project.my_permissions.includes("task:manage");
   const canManage = project.my_permissions.includes("task:manage");
@@ -197,7 +197,10 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
       if (err instanceof ApiError && err.detail && typeof err.detail === "object" && "conflicts" in err.detail) {
         const detail = err.detail as { message?: string; conflicts: ConflictDetail[] };
         setConflictBanner(detail.conflicts || []);
-        setFeedback({ type: "err", msg: detail.message || t("tasks.publishBlocked") });
+        setFeedback({
+          type: "err",
+          msg: locale === "zh" && detail.message ? detail.message : t("tasks.publishBlocked"),
+        });
       } else {
         setFeedback({ type: "err", msg: err instanceof Error ? err.message : t("tasks.publishFailed") });
       }
@@ -528,7 +531,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
           </div>
           {conflictBanner.map((c, idx) => (
             <div key={idx} className="text-xs text-rose-900 bg-white/80 rounded-lg p-2.5 border border-rose-100">
-              {c.message}
+              {formatConflictMessage(c, taskMap)}
             </div>
           ))}
         </div>

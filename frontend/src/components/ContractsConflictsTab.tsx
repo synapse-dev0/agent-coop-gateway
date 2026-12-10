@@ -5,17 +5,19 @@ import { AlertOctagon, BookOpen, FilePlus2, History, ShieldCheck } from "lucide-
 
 import { apiFetch } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import type { ConflictRecord, Contract, Project } from "@/lib/types";
+import type { ConflictRecord, Contract, Project, TaskItem } from "@/lib/types";
 
 interface Props {
   project: Project;
   contracts: Contract[];
   conflicts: ConflictRecord[];
+  tasks?: TaskItem[];
   onRefresh: () => Promise<void>;
 }
 
-export default function ContractsConflictsTab({ project, contracts, conflicts, onRefresh }: Props) {
-  const { t, formatDateTime } = useI18n();
+export default function ContractsConflictsTab({ project, contracts, conflicts, tasks = [], onRefresh }: Props) {
+  const { t, formatDateTime, formatConflictMessage } = useI18n();
+  const taskMap = new Map(tasks.map((tItem) => [tItem.id, tItem]));
   const canWriteContract = project.my_permissions.includes("contract:write");
   const [showNew, setShowNew] = useState(false);
   const [editing, setEditing] = useState<Contract | null>(null);
@@ -248,7 +250,7 @@ export default function ContractsConflictsTab({ project, contracts, conflicts, o
                         : t("conflicts.statusBlocked")}
                   </span>
                 </div>
-                <p className="text-slate-700 leading-relaxed">{cf.message}</p>
+                <p className="text-slate-700 leading-relaxed">{formatConflictMessage(cf, taskMap)}</p>
                 {cf.overlapping_scopes.length > 0 && (
                   <div className="flex flex-wrap gap-1">
                     {cf.overlapping_scopes.map((s) => (
