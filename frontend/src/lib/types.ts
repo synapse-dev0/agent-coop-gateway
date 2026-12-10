@@ -449,3 +449,70 @@ export interface ProjectReportResponse {
   contributors: ProjectReportContributor[];
   markdown: string;
 }
+
+export type AuditorProvider = "heuristic" | "openai_compatible";
+
+export type AuditTargetType = "task_alignment" | "submission_review";
+
+export type AuditRunStatus = "passed" | "warning" | "error";
+
+export type AuditCriterionStatus = "met" | "unclear" | "missing";
+
+export interface AuditorConfig {
+  project_id: string;
+  enabled: boolean;
+  provider: AuditorProvider;
+  base_url: string;
+  model: string;
+  has_api_key: boolean;
+  api_key_hint: string | null;
+  timeout_seconds: number;
+  auto_audit_task_publish: boolean;
+  auto_audit_submissions: boolean;
+  updated_at: string | null;
+}
+
+export interface AuditorConfigUpsert {
+  enabled: boolean;
+  provider: AuditorProvider;
+  base_url: string;
+  model: string;
+  api_key?: string | null;
+  clear_api_key?: boolean;
+  timeout_seconds: number;
+  auto_audit_task_publish: boolean;
+  auto_audit_submissions: boolean;
+}
+
+export interface AuditorTestResult {
+  ok: boolean;
+  provider: string;
+  model: string;
+  latency_ms: number;
+  message: string;
+}
+
+export interface AuditorCriterionCheck {
+  criterion: string;
+  status: AuditCriterionStatus;
+  note: string;
+}
+
+export interface SemanticAuditRun {
+  id: string;
+  project_id: string;
+  target_type: AuditTargetType;
+  target_id: string;
+  provider: string;
+  model: string;
+  status: AuditRunStatus;
+  score: number | null;
+  summary: string;
+  warnings: string[];
+  suggestions: string[];
+  criteria_checks: AuditorCriterionCheck[];
+  triggered_by_user_id: string | null;
+  triggered_by_agent_name: string | null;
+  latency_ms: number;
+  created_at: string;
+}
