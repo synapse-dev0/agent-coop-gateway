@@ -220,6 +220,46 @@ export interface AuditLogItem {
   created_at: string;
 }
 
+export type TaskCommentType = "discussion" | "blocker" | "contract_change_request";
+
+export interface TaskComment {
+  id: string;
+  project_id: string;
+  task_id: string;
+  author_user_id: string;
+  author_user_name: string;
+  author_agent_token_id: string | null;
+  author_agent_name: string | null;
+  comment_type: TaskCommentType;
+  content: string;
+  resolved: boolean;
+  created_at: string;
+}
+
+export const COMMENT_TYPE_META: Record<
+  TaskCommentType,
+  { label: string; color: string; activeColor: string; hint: string }
+> = {
+  discussion: {
+    label: "普通讨论",
+    color: "bg-sky-50 text-sky-700 border-sky-200",
+    activeColor: "bg-sky-600 text-white border-sky-600",
+    hint: "记录上下文说明、实现细节同步或上下游交接留言",
+  },
+  blocker: {
+    label: "阻塞求助",
+    color: "bg-rose-50 text-rose-700 border-rose-200",
+    activeColor: "bg-rose-600 text-white border-rose-600",
+    hint: "标记当前任务遇到的依赖缺失、环境异常或阻塞问题，请求协助",
+  },
+  contract_change_request: {
+    label: "契约变更请求",
+    color: "bg-amber-50 text-amber-800 border-amber-200",
+    activeColor: "bg-amber-600 text-white border-amber-600",
+    hint: "提议修改锁定中的公共接口图纸、字段定义或事件约定，由 PM 评估",
+  },
+};
+
 export const ROLE_LABELS: Record<string, string> = {
   owner: "创建者 (Owner)",
   pm: "项目经理 (PM)",

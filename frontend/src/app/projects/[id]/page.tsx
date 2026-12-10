@@ -55,6 +55,7 @@ export default function ProjectWorkspacePage() {
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [commentRefreshTick, setCommentRefreshTick] = useState(0);
 
   const loadAll = useCallback(async () => {
     try {
@@ -83,6 +84,7 @@ export default function ProjectWorkspacePage() {
       setWebhooks(whs);
       setAuditLogs(logs);
       setInvitations(invs);
+      setCommentRefreshTick((prev) => prev + 1);
     } catch {
       router.replace("/");
     } finally {
@@ -111,6 +113,7 @@ export default function ProjectWorkspacePage() {
       "task.approved",
       "task.rejected",
       "task.completed",
+      "task.comment_created",
       "submission.created",
       "conflict.detected",
       "conflict.waived",
@@ -235,7 +238,13 @@ export default function ProjectWorkspacePage() {
           <OverviewTab overview={overview} auditLogs={auditLogs} onRefresh={loadAll} />
         )}
         {activeTab === "tasks" && (
-          <TasksTab project={project} tasks={tasks} members={members} onRefresh={loadAll} />
+          <TasksTab
+            project={project}
+            tasks={tasks}
+            members={members}
+            onRefresh={loadAll}
+            refreshTick={commentRefreshTick}
+          />
         )}
         {activeTab === "contracts" && (
           <ContractsConflictsTab

@@ -6,6 +6,7 @@ import {
   GitBranch,
   Link2,
   Lock,
+  MessageSquare,
   Play,
   Plus,
   Send,
@@ -15,6 +16,7 @@ import {
   Upload,
 } from "lucide-react";
 
+import TaskCommentsDrawer from "@/components/TaskCommentsDrawer";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
   STATUS_META,
@@ -31,9 +33,10 @@ interface Props {
   tasks: TaskItem[];
   members: Member[];
   onRefresh: () => Promise<void>;
+  refreshTick?: number;
 }
 
-export default function TasksTab({ project, tasks, members, onRefresh }: Props) {
+export default function TasksTab({ project, tasks, members, onRefresh, refreshTick = 0 }: Props) {
   const canDraft = project.my_permissions.includes("task:draft") || project.my_permissions.includes("task:manage");
   const canManage = project.my_permissions.includes("task:manage");
   const canPublish = project.my_permissions.includes("task:publish");
@@ -70,6 +73,10 @@ export default function TasksTab({ project, tasks, members, onRefresh }: Props) 
   const [subPrUrl, setSubPrUrl] = useState("");
   const [subChangedScopes, setSubChangedScopes] = useState("");
   const [subAttachments, setSubAttachments] = useState<{ filename: string; url: string; size_bytes: number }[]>([]);
+
+  // Task Comments Drawer
+  const [discussionTaskId, setDiscussionTaskId] = useState<string | null>(null);
+  const discussionTask = discussionTaskId ? taskMap.get(discussionTaskId) ?? null : null;
 
   function openCreateModal(parent: TaskItem | null) {
     setCreateModalParent(parent ?? "root");
@@ -347,6 +354,14 @@ export default function TasksTab({ project, tasks, members, onRefresh }: Props) 
 
             {/* Action buttons */}
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => setDiscussionTaskId(task.id)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 font-medium hover:bg-indigo-100 transition"
+                title="查看与发表任务讨论、阻塞求助或契约变更留言"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                讨论
+              </button>
               {canManage && task.status !== "done" && (
                 <button
                   onClick={() => openCreateModal(task)}
@@ -753,6 +768,17 @@ export default function TasksTab({ project, tasks, members, onRefresh }: Props) 
             </div>
           </form>
         </div>
+      )}
+
+      {/* Task Comments Drawer */}
+      {discussionTask && (
+        <TaskCommentsDrawer
+          project={project}
+          task={discussionTask}
+          onClose={() => setDiscussionTaskId(null)}
+          onRefresh={onRefresh}
+          refreshTick={refreshTick}
+        />
       )}
     </div>
   );
