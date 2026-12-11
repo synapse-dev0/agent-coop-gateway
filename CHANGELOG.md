@@ -2,6 +2,20 @@
 
 All notable changes to **Agent Coop Gateway** are documented in this file. See [GitHub Releases](https://github.com/synapse-dev0/agent-coop-gateway/releases) for tagged release notes.
 
+## [v1.1.0](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v1.1.0) — 2026-12-11
+
+Precision Light UI/UX redesign, plain-language onboarding, streamlined workspace architecture, interactive draggable/maximizable Task Flow Map, and deployment/CLI packaging improvements.
+
+### UI/UX & Frontend
+- **Precision Light Aesthetic & Plain-Language Bilingual Copy (`EN` / `中文`):** Replaced developer-heavy jargon across 1,033 localization keys with approachable user-facing labels, added an end-to-end illustrated **Example** workflow diagram (`SystemFlowDiagram`), and tightened typography, color tokens, and card hierarchy.
+- **Calm Project Overview & Dedicated Settings Tab:** Added the **About This Project** (`项目介绍`) hero section on `OverviewTab`, trimmed visual clutter by relocating developer setup modules (`CliQuickstartCard`, `GitHubIntegrationCard`, `SemanticAuditorCard`) into a dedicated **Settings** (`设置`) tab, and defaulted advanced integration panels to collapsed.
+- **Collapsible Sidebar & Segmented Sub-Views:** Reorganized project navigation into two concise groups with a persistent collapsible desktop sidebar toggle, and introduced clean segmented filters in **Team & AI**, **Rules & Conflicts**, and **Reviews**.
+- **Interactive Task Flow Map (`TaskDagCanvas`):** Added drag-and-drop task node repositioning with live Bezier edge routing, per-project `localStorage` layout persistence, one-click **Auto Arrange** (`一键整理`) layout reset, and fullscreen **Maximize** (`最大化` / `Escape` exit) mode with automatic viewport fitting.
+
+### Deployment & CLI Packaging (since `v1.0.0`)
+- Added same-origin Caddy reverse proxy setup, Render blueprint, GHCR container image release workflow, PyPI publishing workflow, and retry hardening in `install.sh`.
+- Renamed the CLI PyPI package distribution to `agent-coop-gateway-cli`.
+
 ## [v1.0.0](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v1.0.0) — 2026-12-10
 
 Production-ready release with multi-replica support, API rate limiting, and runtime health visibility.

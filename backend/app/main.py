@@ -50,7 +50,7 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title="agent-coop-gateway",
         description="BYOA 多人多 Agent 项目协作网关（MCP + REST + SSE + Webhook）",
-        version="1.0.0",
+        version="1.1.0",
         lifespan=lifespan,
     )
     application.state.mcp_server = mcp_srv

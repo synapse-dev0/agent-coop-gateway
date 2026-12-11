@@ -292,7 +292,7 @@ async def test_status_human_only_and_stable_warnings(client, monkeypatch):
     headers = {"Authorization": f"Bearer {registration.json()['access_token']}"}
     await stamp_test_database()
     status = (await client.get("/api/v1/system/status", headers=headers)).json()
-    assert status["version"] == "1.0.0"
+    assert status["version"] == "1.1.0"
     assert status["database"] == {"dialect": "sqlite", "connected": True, "alembic_revision": "0007_oauth_accounts"}
     assert status["pubsub"]["mode"] == "memory"
     assert status["pubsub"]["connected"] is True

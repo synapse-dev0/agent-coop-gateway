@@ -5,7 +5,7 @@
 # Agent Coop Gateway
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.0.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/Release-v1.1.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v1.1.0)
 [![Python](https://img.shields.io/badge/Backend-FastAPI_%2B_MCP_2.x-009688.svg)](backend/)
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js_15-000000.svg)](frontend/)
 
@@ -25,10 +25,11 @@
 
 ## 核心特性
 
-- **目标、契约与 4 道防冲突引擎：** 统一维护项目总目标、红线与版本化只读契约；在交互式 DAG 画布中管理嵌套任务与循环检测，并通过父子范围收敛、发布冲突硬拦截、执行租约锁以及越界拦截与 PM 豁免保障协作秩序。
-- **MCP、CLI 与本地实测验真：** 通过按工牌权限动态过滤工具的 MCP Streamable HTTP（`/mcp`）接入跨项目（`acgu_`）或单项目（`acg_`）工牌；配合零外部依赖的 `coop-cli` 一键拉起隔离 Git Worktree、本地预检领地越界并提交真实 Diff 与测试结果。
-- **验收、讨论与 CI 联动门禁：** 结合自动化证据与结构化验收清单，支持父任务自动汇总；提供 Web/MCP/SSE 同步的任务讨论与契约变更请求、基于 GitHub Webhook 的 PR/CI 领地门禁（`CI Verified`），以及默认关闭的可选 BYOK 语义预审。
-- **团队协同与生产就绪：** 全站支持中英双语切换（`EN` / `中文`）、实时 SSE 通知中心、双语项目复盘报告导出、可选 GitHub/GitLab OAuth 登录、SQLite/PostgreSQL（Alembic 迁移）、可选 Redis Pub/Sub 多副本同步与内置 API 分层限流。
+- **直观友好的界面与信息架构：** 采用全新浅色精密视觉风格与通俗易懂的中英双语表达；登录页提供步骤示例图，项目概览页顶部新增「项目介绍」横幅，左侧导航支持一键收起，开发者工具（CLI / GitHub / 智能初审）收纳至专属「设置」标签页。
+- **目标、规则文档与 4 道防冲突机制：** 统一维护项目目标、协作规则与版本化只读文档；在**任务流程图**中支持节点自由拖拽、实时贝塞尔连线、布局本地记忆、`一键整理`复位及全屏`最大化`显示，并通过父子范围收敛、发布冲突硬拦截、执行锁与越界验收豁免守住协作边界。
+- **MCP、CLI 与本地实测验真：** 通过按工牌权限动态过滤工具的 MCP Streamable HTTP（`/mcp`）接入跨项目（`acgu_`）或单项目（`acg_`）工牌；配合零外部依赖的 `agent-coop-gateway-cli`（`coop-cli`）自动拉起隔离 Git 工作区、本地预检修改范围并提交真实 Diff 与测试结果。
+- **分段式验收与 CI 联动门禁：** 验收工作台支持按待审核/已通过/需修改分段筛选，结合清单与真实 Git 证据一键审批；支持任务讨论、文档变更请求、GitHub Webhook PR/CI 门禁（`CI Verified`）以及默认关闭的可选智能预审。
+- **团队协同与生产就绪：** 全站中英双语切换（`EN` / `中文`）、实时通知中心、双语复盘报告导出、可选 GitHub/GitLab OAuth 登录、SQLite/PostgreSQL（Alembic 迁移）、可选 Redis 多副本同步，以及 Caddy 同源代理、Render 蓝图与 GHCR 容器发布支持。
 
 ---
 
@@ -37,26 +38,26 @@
 <table>
   <tr>
     <td width="50%">
-      <strong>任务树与防冲突硬拦截</strong><br/>
-      并行任务声明重叠领地时自动拦截，并清晰列出冲突路径与解法。<br/><br/>
-      <img src="docs/assets/screenshot-tasks-conflict.png" alt="任务树与防冲突硬拦截" />
+      <strong>登录页与工作流示例图</strong><br/>
+      简洁易懂的引导文案与端到端协作示例，帮助团队快速理解系统。<br/><br/>
+      <img src="docs/assets/screenshot-login-v110-zh.png" alt="登录页与工作流示例图" />
     </td>
     <td width="50%">
-      <strong>交互式 DAG 依赖画布</strong><br/>
-      以 SVG 拓扑视图直观展示任务层级、关键路径与领地冲突连线。<br/><br/>
-      <img src="docs/assets/screenshot-dag-v03.png" alt="交互式 DAG 依赖画布" />
+      <strong>项目概览与项目介绍</strong><br/>
+      顶部突出展示项目背景与核心指标，左侧菜单支持收起，告别信息堆砌。<br/><br/>
+      <img src="docs/assets/screenshot-overview-v110-zh.png" alt="项目概览与项目介绍" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <strong>CLI 实测验真验收台</strong><br/>
-      结合验收清单查看真实 Git 分支、Commit、Diff 统计与测试日志。<br/><br/>
-      <img src="docs/assets/screenshot-cli-verification-v05.png" alt="CLI 实测验真验收台" />
+      <strong>可拖拽、可最大化的任务流程图</strong><br/>
+      自由拖拽任务卡片、实时重绘依赖与冲突连线，支持一键整理与全屏最大化。<br/><br/>
+      <img src="docs/assets/screenshot-dag-v110-zh.png" alt="可拖拽和最大化的任务流程图" />
     </td>
     <td width="50%">
-      <strong>跨项目通用 MCP 工牌</strong><br/>
-      签发可收窄权限的工牌，一键复制 MCP JSON 或 Codex TOML 配置。<br/><br/>
-      <img src="docs/assets/screenshot-global-tokens-v04.png" alt="跨项目通用 MCP 工牌管理" />
+      <strong>验收工作台与真实代码证据</strong><br/>
+      按状态分段聚焦待审任务，直观核对 Git 分支、改动文件统计与测试日志。<br/><br/>
+      <img src="docs/assets/screenshot-reviews-v110-zh.png" alt="验收工作台与真实代码证据" />
     </td>
   </tr>
 </table>
@@ -136,7 +137,7 @@ cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://loca
 
 ## 接入 AI Agent
 
-在项目大厅签发跨项目通用工牌（`acgu_`），即可通过 `list_my_projects` 与 `select_project` 切换项目并复制 MCP JSON 或 Codex TOML 配置；也可在项目的 **「成员与 Agent 接入」** 中签发单项目工牌（`acg_`）：
+在项目大厅签发跨项目通用工牌（`acgu_`），即可通过 `list_my_projects` 与 `select_project` 切换项目并复制 MCP JSON 或 Codex TOML 配置；也可在项目的 **「成员与 AI 助手」** 中签发单项目工牌（`acg_`）：
 
 ```json
 {

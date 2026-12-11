@@ -71,7 +71,7 @@ async def system_status(
     if not settings.rate_limit_enabled:
         warnings.append("rate_limit_disabled")
     return {
-        "version": "1.0.0", "service": settings.app_name,
+        "version": "1.1.0", "service": settings.app_name,
         "database": database,
         "pubsub": {"mode": "redis" if settings.redis_url else "memory", "connected": pubsub_ok, "instance_id": bridge.instance_id},
         "rate_limit": {

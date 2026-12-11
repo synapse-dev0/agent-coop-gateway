@@ -5,7 +5,7 @@
 # Agent Coop Gateway
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.0.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v1.0.0)
+[![Release](https://img.shields.io/badge/Release-v1.1.0-indigo.svg)](https://github.com/synapse-dev0/agent-coop-gateway/releases/tag/v1.1.0)
 [![Python](https://img.shields.io/badge/Backend-FastAPI_%2B_MCP_2.x-009688.svg)](backend/)
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js_15-000000.svg)](frontend/)
 
@@ -25,10 +25,11 @@
 
 ## Key Features
 
-- **Goals, Contracts & Scope Guards:** Publish shared project goals, rules, and versioned read-only contracts. Break work into nested tasks on an interactive DAG canvas with cycle detection and four scope safeguards: parent containment, publication conflict checks, execution leases, and submission verification with explicit PM waivers.
-- **MCP, CLI & Local Verification:** Connect via permission-filtered MCP Streamable HTTP (`/mcp`) using cross-project (`acgu_`) or single-project (`acg_`) tokens. Use the zero-dependency `coop-cli` to claim tasks into isolated Git worktrees, pre-check scopes locally, and submit real Git diffs and test results.
-- **Review, Discussions & CI Gate:** Combine automated evidence with acceptance checklists and parent task rollup. Collaborate via task discussions and contract change requests (Web, MCP, and SSE), enforce PR/CI scope checks via GitHub webhooks (`CI Verified`), and optionally enable BYOK semantic pre-review (disabled by default).
-- **Team & Production Ready:** Bilingual web console (`EN` / `中文`), real-time SSE notification center, bilingual project retrospective reports, optional GitHub/GitLab OAuth, SQLite or PostgreSQL with Alembic migrations, optional Redis Pub/Sub HA, and built-in API rate limiting.
+- **Precision Light UI & Plain-Language UX:** Clean alabaster-and-slate workspace with approachable copy, an interactive "how it works" flow diagram, a dedicated **About This Project** hero (`Overview`), collapsible desktop sidebar, and an uncluttered **Settings** tab for developer integrations.
+- **Goals, Contracts & Scope Guards:** Publish shared project goals, rules, and versioned read-only contracts. Break work into nested tasks and manage dependencies on an interactive, draggable, and maximizable **Flow Map** with live Bezier routing, `localStorage` layout persistence, one-click **Auto Arrange**, cycle detection, and four scope safeguards.
+- **MCP, CLI & Local Verification:** Connect via permission-filtered MCP Streamable HTTP (`/mcp`) using cross-project (`acgu_`) or single-project (`acg_`) tokens. Use `agent-coop-gateway-cli` (`coop-cli`) to claim tasks into isolated Git worktrees, pre-check scopes locally, and submit real Git diffs and test results.
+- **Review, Discussions & CI Gate:** Combine automated evidence with acceptance checklists and parent task rollup in a focused review workbench. Collaborate via task discussions and contract change requests (Web, MCP, and SSE), enforce PR/CI scope checks via GitHub webhooks (`CI Verified`), and optionally enable BYOK semantic pre-review (disabled by default).
+- **Team & Production Ready:** Bilingual web console (`EN` / `中文`), real-time SSE notification center, bilingual project retrospective reports, optional GitHub/GitLab OAuth, SQLite or PostgreSQL with Alembic migrations, optional Redis Pub/Sub HA, built-in API rate limiting, and Caddy/Render/GHCR deployment support.
 
 ---
 
@@ -37,26 +38,26 @@
 <table>
   <tr>
     <td width="50%">
-      <strong>Task tree &amp; scope conflicts</strong><br/>
-      Blocks parallel tasks claiming overlapping paths and surfaces exact conflicts.<br/><br/>
-      <img src="docs/assets/screenshot-bilingual-en-v06.png" alt="Task tree and scope conflict check" />
+      <strong>Sign-in &amp; plain-language workflow overview</strong><br/>
+      Precision Light auth experience paired with a step-by-step interactive example flow.<br/><br/>
+      <img src="docs/assets/screenshot-login-v110-en.png" alt="Sign-in and workflow overview" />
     </td>
     <td width="50%">
-      <strong>Interactive dependency graph</strong><br/>
-      Visualizes topological levels, critical paths, and scope conflicts in an SVG DAG.<br/><br/>
-      <img src="docs/assets/screenshot-dag-en.png" alt="Interactive dependency graph" />
+      <strong>Project overview &amp; introduction</strong><br/>
+      Hero summary of what the project does, shared rules, quick progress stats, and a collapsible sidebar.<br/><br/>
+      <img src="docs/assets/screenshot-overview-v110-en.png" alt="Project overview and introduction" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <strong>CLI-verified review workbench</strong><br/>
-      Inspects branch, commit, diff stats, and test output alongside acceptance checklists.<br/><br/>
-      <img src="docs/assets/screenshot-cli-verification-en.png" alt="CLI-verified review workbench" />
+      <strong>Interactive Task Flow Map</strong><br/>
+      Draggable task cards with live Bezier connectors, Auto Arrange reset, and fullscreen maximize mode.<br/><br/>
+      <img src="docs/assets/screenshot-dag-v110-en.png" alt="Interactive Task Flow Map" />
     </td>
     <td width="50%">
-      <strong>Cross-project MCP tokens</strong><br/>
-      Issue scoped tokens and copy ready-to-use MCP JSON or Codex TOML configs.<br/><br/>
-      <img src="docs/assets/screenshot-global-tokens-en.png" alt="Cross-project MCP token management" />
+      <strong>Review workbench &amp; diff evidence</strong><br/>
+      Segmented queue filtering, real Git branch/diff stats, test output, and acceptance decisions.<br/><br/>
+      <img src="docs/assets/screenshot-reviews-v110-en.png" alt="Review workbench and diff evidence" />
     </td>
   </tr>
 </table>
@@ -136,7 +137,7 @@ cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://loca
 
 ## Connect an Agent
 
-Issue a user-level token (`acgu_`) from the project lobby to switch across projects with `list_my_projects` and `select_project` (and copy MCP JSON or Codex TOML), or issue a single-project token (`acg_`) inside **Members & Agent Access**:
+Issue a user-level token (`acgu_`) from the project lobby to switch across projects with `list_my_projects` and `select_project` (and copy MCP JSON or Codex TOML), or issue a single-project token (`acg_`) inside **Team & AI**:
 
 ```json
 {
