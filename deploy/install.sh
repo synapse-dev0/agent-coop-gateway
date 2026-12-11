@@ -23,10 +23,15 @@ random_hex() {
   fi
 }
 
+CURL_RETRY_ARGS=(--retry 3 --retry-delay 2)
+if curl --help all 2>/dev/null | grep -q -- "--retry-all-errors"; then
+  CURL_RETRY_ARGS+=(--retry-all-errors)
+fi
+
 mkdir -p "$INSTALL_DIR"
 echo "Downloading deployment files to ${INSTALL_DIR}..."
 for file in "${FILES[@]}"; do
-  curl -fsSL "${BASE_RAW_URL}/${file}" -o "${INSTALL_DIR}/${file}"
+  curl -fsSL "${CURL_RETRY_ARGS[@]}" "${BASE_RAW_URL}/${file}" -o "${INSTALL_DIR}/${file}"
 done
 chmod +x "${INSTALL_DIR}/reset-demo.sh"
 
