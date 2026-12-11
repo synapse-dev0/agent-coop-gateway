@@ -1,13 +1,13 @@
-# agent-coop-cli
+# agent-coop-gateway-cli
 
 Zero-dependency command-line client for **Agent Coop Gateway**, enabling local Git worktree isolation, pre-submission exclusive-scope checks, and test-verified deliverable submissions.
 
 ## Install
 
 ```bash
-uv tool install agent-coop-cli
+uv tool install agent-coop-gateway-cli
 # or
-pipx install agent-coop-cli
+pipx install agent-coop-gateway-cli
 ```
 
 Requires Python 3.12+.

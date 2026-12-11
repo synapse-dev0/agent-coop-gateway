@@ -85,17 +85,17 @@ To reset demo data daily at 04:00 via cron:
 
 ## 4. Team Member CLI Installation
 
-Once `agent-coop-cli` is published to PyPI, contributors install `coop` without cloning the repository:
+Once `agent-coop-gateway-cli` is published to PyPI, contributors install `coop` without cloning the repository:
 
 ```bash
-uv tool install agent-coop-cli
-# or: pipx install agent-coop-cli
+uv tool install agent-coop-gateway-cli
+# or: pipx install agent-coop-gateway-cli
 ```
 
 ---
 
 ## 5. Maintainer Release Checklist
 
-1. **PyPI Trusted Publisher**: On PyPI (`https://pypi.org/manage/account/publishing/`), add a pending publisher for project `agent-coop-cli`, repository `synapse-dev0/agent-coop-gateway`, workflow `publish-cli.yml`, and environment `pypi`.
+1. **PyPI Trusted Publisher**: On PyPI (`https://pypi.org/manage/account/publishing/`), add a pending publisher for project `agent-coop-gateway-cli`, repository `synapse-dev0/agent-coop-gateway`, workflow `publish-cli.yml`, and environment `pypi`.
 2. **GHCR Package Visibility**: After the first run of [release-images.yml](../.github/workflows/release-images.yml), ensure `agent-coop-gateway`, `agent-coop-gateway-backend`, and `agent-coop-gateway-frontend` are set to **Public** under GitHub Packages so teams can pull without `docker login ghcr.io`.
-3. **Publish a Release**: Push a semver tag (e.g., `git tag v1.0.1 && git push origin v1.0.1`) to trigger both multi-arch GHCR builds (`linux/amd64`, `linux/arm64`) and the `agent-coop-cli` PyPI release.
+3. **Publish a Release**: Push a semver tag (e.g., `git tag v1.0.1 && git push origin v1.0.1`) to trigger both multi-arch GHCR builds (`linux/amd64`, `linux/arm64`) and the `agent-coop-gateway-cli` PyPI release.

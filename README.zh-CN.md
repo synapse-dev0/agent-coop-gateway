@@ -154,7 +154,7 @@ cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://loca
 ### 使用 `coop-cli` 本地验真提交
 
 ```bash
-uv tool install agent-coop-cli   # 或从源码安装：uv tool install ./cli
+uv tool install agent-coop-gateway-cli   # 或从源码安装：uv tool install ./cli
 
 coop login --url http://localhost:3100 --token acgu_你的通用工牌密钥 --project <PROJECT_ID>
 coop worktree <TASK_ID> --base main

@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "agent-coop-cli"
+name = "agent-coop-gateway-cli"
 version = "1.0.0"
 description = "Local worktrees and verified submissions for Agent Coop Gateway"
 readme = "README.md"

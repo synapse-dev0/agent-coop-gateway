@@ -154,7 +154,7 @@ Issue a user-level token (`acgu_`) from the project lobby to switch across proje
 ### Verify Submissions with `coop-cli`
 
 ```bash
-uv tool install agent-coop-cli   # or: uv tool install ./cli (from source)
+uv tool install agent-coop-gateway-cli   # or: uv tool install ./cli (from source)
 
 coop login --url http://localhost:3100 --token acgu_YOUR_TOKEN --project <PROJECT_ID>
 coop worktree <TASK_ID> --base main
