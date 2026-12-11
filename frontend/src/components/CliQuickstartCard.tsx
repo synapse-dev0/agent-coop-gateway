@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, GitBranch, ShieldCheck, Terminal } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy, GitBranch, ShieldCheck, Terminal } from "lucide-react";
 
 import { getApiBase } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -24,6 +24,7 @@ export default function CliQuickstartCard({ project }: Props) {
     }
   }, []);
 
+  const [expanded, setExpanded] = useState(false);
   const [runMode, setRunMode] = useState<"installed" | "module">("installed");
   const [taskId, setTaskId] = useState("");
   const [baseRef, setBaseRef] = useState("main");
@@ -112,44 +113,59 @@ export default function CliQuickstartCard({ project }: Props) {
   ];
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+    <div className={`bg-white rounded-xl border border-zinc-200 p-6 ${expanded ? "space-y-5" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Terminal className="w-5 h-5 text-emerald-600" />
+          <h2 className="text-sm font-semibold text-zinc-950 flex items-center gap-2">
+            <Terminal className="w-4 h-4 text-emerald-600" />
             {t("cli.title")}
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">{t("cli.subtitle")}</p>
+          <p className="text-xs text-zinc-500 mt-0.5">{t("cli.subtitle")}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => copyCommand("full-workflow", fullWorkflowScript)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition"
-        >
-          {copiedId === "full-workflow" ? (
-            <Check className="w-3.5 h-3.5" />
-          ) : (
-            <Copy className="w-3.5 h-3.5" />
+        <div className="flex items-center gap-2">
+          {expanded && (
+            <button
+              type="button"
+              onClick={() => copyCommand("full-workflow", fullWorkflowScript)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 transition"
+            >
+              {copiedId === "full-workflow" ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              {copiedId === "full-workflow" ? t("cli.copiedFull") : t("cli.copyFull")}
+            </button>
           )}
-          {copiedId === "full-workflow" ? t("cli.copiedFull") : t("cli.copyFull")}
-        </button>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition"
+          >
+            {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {expanded ? t("common.collapseConfig") : t("common.expandConfig")}
+          </button>
+        </div>
       </div>
 
-      {/* Pre-filled project & gateway info */}
-      <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-3 text-slate-700">
+      {expanded && (
+        <>
+          {/* Pre-filled project & gateway info */}
+      <div className="rounded-lg bg-emerald-50/60 border border-emerald-200/80 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-3 text-zinc-700">
           <span className="inline-flex items-center gap-1 font-medium text-emerald-900">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             {t("cli.prefilledLabel")}
           </span>
           <span>
             {t("cli.gatewayLabel")}
-            <code className="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">{apiBase}</code>
+            <code className="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono text-zinc-900">{apiBase}</code>
           </span>
           <span>
             {t("cli.projectIdLabel")}
-            <code className="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono">{project.id}</code>
+            <code className="px-1.5 py-0.5 rounded bg-white border border-emerald-200 font-mono text-zinc-900">{project.id}</code>
           </span>
         </div>
         <span className="inline-flex items-center gap-1 text-emerald-800">
@@ -160,17 +176,17 @@ export default function CliQuickstartCard({ project }: Props) {
       </div>
 
       {/* Step 1: Install or zero-install mode */}
-      <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+      <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-semibold text-slate-800">{t("cli.installTitle")}</div>
-          <div className="inline-flex rounded-lg bg-white p-0.5 border border-slate-200 text-xs">
+          <div className="text-xs font-semibold text-zinc-800">{t("cli.installTitle")}</div>
+          <div className="inline-flex rounded-lg bg-white p-0.5 border border-zinc-200 text-xs">
             <button
               type="button"
               onClick={() => setRunMode("installed")}
               className={`px-2.5 py-1 rounded-md font-medium transition ${
                 runMode === "installed"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
               {t("cli.modeInstalled")}
@@ -180,20 +196,20 @@ export default function CliQuickstartCard({ project }: Props) {
               onClick={() => setRunMode("module")}
               className={`px-2.5 py-1 rounded-md font-medium transition ${
                 runMode === "module"
-                  ? "bg-indigo-600 text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-zinc-900 text-white"
+                  : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
               {t("cli.modeModule")}
             </button>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs">
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs">
           <code className="font-mono text-emerald-300 break-all">{installCmd}</code>
           <button
             type="button"
             onClick={() => copyCommand("step-install", installCmd)}
-            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200"
+            className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
           >
             {copiedId === "step-install" ? (
               <Check className="w-3.5 h-3.5 text-emerald-400" />
@@ -206,32 +222,32 @@ export default function CliQuickstartCard({ project }: Props) {
       </div>
 
       {/* Interactive parameters for worktree / check / submit */}
-      <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
-        <div className="text-xs font-semibold text-slate-800">{t("cli.paramBuilderTitle")}</div>
+      <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-4 space-y-2.5">
+        <div className="text-xs font-semibold text-zinc-800">{t("cli.paramBuilderTitle")}</div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5">
           <input
             value={taskId}
             onChange={(e) => setTaskId(e.target.value)}
             placeholder={t("cli.taskIdPlaceholder")}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono"
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-mono"
           />
           <input
             value={baseRef}
             onChange={(e) => setBaseRef(e.target.value)}
             placeholder={t("cli.baseRefPlaceholder")}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono"
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-mono"
           />
           <input
             value={testCmd}
             onChange={(e) => setTestCmd(e.target.value)}
             placeholder={t("cli.testCmdPlaceholder")}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono"
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs font-mono"
           />
           <input
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder={t("cli.summaryPlaceholder")}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+            className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs"
           />
         </div>
       </div>
@@ -239,18 +255,18 @@ export default function CliQuickstartCard({ project }: Props) {
       {/* Command list */}
       <div className="space-y-3">
         {commandSteps.map((item) => (
-          <div key={item.id} className="rounded-xl border border-slate-200 p-3.5 space-y-2">
+          <div key={item.id} className="rounded-xl border border-zinc-200 p-3.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-bold text-slate-900">
+                <div className="text-xs font-semibold text-zinc-950">
                   {item.step}. {item.title}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
+                <p className="text-[11px] text-zinc-500 mt-0.5">{item.desc}</p>
               </div>
               <button
                 type="button"
                 onClick={() => copyCommand(item.id, item.cmd)}
-                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition"
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-medium transition"
               >
                 {copiedId === item.id ? (
                   <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -260,12 +276,14 @@ export default function CliQuickstartCard({ project }: Props) {
                 {copiedId === item.id ? t("common.copied") : t("cli.copyCommand")}
               </button>
             </div>
-            <pre className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-mono text-sky-200 overflow-x-auto whitespace-pre-wrap break-all">
+            <pre className="rounded-lg bg-zinc-950 border border-zinc-800 px-3 py-2 text-xs font-mono text-zinc-200 overflow-x-auto whitespace-pre-wrap break-all">
               {item.cmd}
             </pre>
           </div>
         ))}
       </div>
+        </>
+      )}
     </div>
   );
 }

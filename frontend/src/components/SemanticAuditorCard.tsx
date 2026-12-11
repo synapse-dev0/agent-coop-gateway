@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   KeyRound,
@@ -37,6 +39,7 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
   const { locale, t, formatDateTime } = useI18n();
   const canManage = project.my_permissions.includes("project:manage");
 
+  const [expanded, setExpanded] = useState(false);
   const [config, setConfig] = useState<AuditorConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -193,41 +196,54 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
   const isEnabled = config?.enabled ?? enabled;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+    <div className={`bg-white rounded-xl border border-zinc-200 p-6 ${expanded ? "space-y-5" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-indigo-600" />
+          <h2 className="text-sm font-semibold text-zinc-950 flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-zinc-700" />
             {t("auditor.title")}
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">{t("auditor.subtitle")}</p>
+          <p className="text-xs text-zinc-500 mt-0.5">{t("auditor.subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-2">
           {isEnabled ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
               <ShieldCheck className="w-3.5 h-3.5" />
               {t("auditor.statusEnabled")}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-zinc-100 text-zinc-600 border border-zinc-200">
               {t("auditor.statusDisabled")}
             </span>
           )}
+          {expanded && (
+            <button
+              type="button"
+              onClick={() => void loadConfig()}
+              disabled={loading}
+              title={t("common.refresh")}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              {t("common.refresh")}
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => void loadConfig()}
-            disabled={loading}
-            title={t("common.refresh")}
-            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            {t("common.refresh")}
+            {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {expanded ? t("common.collapseConfig") : t("common.expandConfig")}
           </button>
         </div>
       </div>
 
-      {feedback && (
+      {expanded && (
+        <>
+          {feedback && (
         <div
           className={`rounded-xl px-4 py-3 text-xs border ${
             feedback.type === "ok"
@@ -264,39 +280,39 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
       )}
 
       {loading ? (
-        <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
+        <div className="rounded-xl bg-zinc-50 border border-zinc-200 px-4 py-6 text-center text-xs text-zinc-500">
           {t("auditor.loading")}
         </div>
       ) : canManage ? (
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-4">
+          <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-4 space-y-4">
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
                 type="checkbox"
                 checked={enabled}
                 onChange={(e) => setEnabled(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 text-indigo-600"
+                className="mt-0.5 rounded border-zinc-300 accent-zinc-900"
               />
               <div>
-                <div className="text-sm font-semibold text-slate-900">{t("auditor.enableLabel")}</div>
-                <div className="text-xs text-slate-500">{t("auditor.enableHint")}</div>
+                <div className="text-xs font-semibold text-zinc-950">{t("auditor.enableLabel")}</div>
+                <div className="text-xs text-zinc-500">{t("auditor.enableHint")}</div>
               </div>
             </label>
 
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-slate-700">{t("auditor.providerLabel")}</div>
+              <div className="text-xs font-semibold text-zinc-700">{t("auditor.providerLabel")}</div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => setProvider("heuristic")}
                   className={`text-left rounded-xl border p-3.5 transition ${
                     provider === "heuristic"
-                      ? "border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500"
-                      : "border-slate-200 bg-white hover:border-slate-300"
+                      ? "border-zinc-900 bg-white ring-1 ring-zinc-900"
+                      : "border-zinc-200 bg-white hover:border-zinc-300"
                   }`}
                 >
-                  <div className="text-xs font-bold text-slate-900">{t("auditor.providerHeuristic")}</div>
-                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                  <div className="text-xs font-semibold text-zinc-950">{t("auditor.providerHeuristic")}</div>
+                  <p className="text-[11px] text-zinc-600 mt-1 leading-relaxed">
                     {t("auditor.providerHeuristicDesc")}
                   </p>
                 </button>
@@ -305,12 +321,12 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                   onClick={() => setProvider("openai_compatible")}
                   className={`text-left rounded-xl border p-3.5 transition ${
                     provider === "openai_compatible"
-                      ? "border-indigo-500 bg-indigo-50/70 ring-1 ring-indigo-500"
-                      : "border-slate-200 bg-white hover:border-slate-300"
+                      ? "border-zinc-900 bg-white ring-1 ring-zinc-900"
+                      : "border-zinc-200 bg-white hover:border-zinc-300"
                   }`}
                 >
-                  <div className="text-xs font-bold text-slate-900">{t("auditor.providerOpenai")}</div>
-                  <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                  <div className="text-xs font-semibold text-zinc-950">{t("auditor.providerOpenai")}</div>
+                  <p className="text-[11px] text-zinc-600 mt-1 leading-relaxed">
                     {t("auditor.providerOpenaiDesc")}
                   </p>
                 </button>
@@ -320,7 +336,7 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
             {provider === "openai_compatible" && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
                     {t("auditor.baseUrlLabel")}
                   </label>
                   <input
@@ -328,11 +344,11 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                     value={baseUrl}
                     onChange={(e) => setBaseUrl(e.target.value)}
                     placeholder={t("auditor.baseUrlPlaceholder")}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
                     {t("auditor.modelLabel")}
                   </label>
                   <input
@@ -340,22 +356,22 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
                     placeholder={t("auditor.modelPlaceholder")}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono"
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-mono"
                   />
                 </div>
 
                 <div className="md:col-span-2 space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-medium text-slate-700 flex items-center gap-1">
-                      <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                    <label className="text-xs font-medium text-zinc-700 flex items-center gap-1">
+                      <KeyRound className="w-3.5 h-3.5 text-zinc-500" />
                       {t("auditor.apiKeyLabel")}
                     </label>
                     {config?.has_api_key ? (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-mono">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-mono">
                         {t("auditor.apiKeyStoredHint", { hint: config.api_key_hint || "****" })}
                       </span>
                     ) : (
-                      <span className="text-[11px] text-slate-400">{t("auditor.apiKeyNotSet")}</span>
+                      <span className="text-[11px] text-zinc-400">{t("auditor.apiKeyNotSet")}</span>
                     )}
                   </div>
                   <div className="relative">
@@ -374,14 +390,14 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                           ? t("auditor.apiKeyPlaceholderKeep")
                           : t("auditor.apiKeyPlaceholderNew")
                       }
-                      className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-9 py-2 text-xs font-mono"
+                      className="w-full rounded-lg border border-zinc-300 bg-white pl-3 pr-9 py-2 text-xs font-mono"
                     />
                     <button
                       type="button"
                       onClick={() => setShowApiKey((prev) => !prev)}
                       aria-label={showApiKey ? t("auditor.hideApiKey") : t("auditor.showApiKey")}
                       title={showApiKey ? t("auditor.hideApiKey") : t("auditor.showApiKey")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700"
                     >
                       {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -397,7 +413,7 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                             setApiKey("");
                           }
                         }}
-                        className="rounded border-slate-300 text-rose-600"
+                        className="rounded border-zinc-300 accent-rose-600"
                       />
                       <span>
                         {clearApiKey ? t("auditor.clearApiKeyMarked") : t("auditor.clearApiKeyLabel")}
@@ -407,7 +423,7 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-zinc-700 mb-1">
                     {t("auditor.timeoutLabel")}
                   </label>
                   <input
@@ -416,7 +432,7 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                     max={120}
                     value={timeoutSeconds}
                     onChange={(e) => setTimeoutSeconds(Number(e.target.value))}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-mono"
                   />
                 </div>
               </div>
@@ -424,7 +440,7 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
 
             {provider === "heuristic" && (
               <div className="max-w-xs">
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-zinc-700 mb-1">
                   {t("auditor.timeoutLabel")}
                 </label>
                 <input
@@ -433,20 +449,20 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                   max={120}
                   value={timeoutSeconds}
                   onChange={(e) => setTimeoutSeconds(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-mono"
                 />
               </div>
             )}
 
-            <div className="pt-2 border-t border-slate-200 space-y-2">
-              <div className="text-xs font-semibold text-slate-700">{t("auditor.autoTriggersTitle")}</div>
-              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 text-xs text-slate-700">
+            <div className="pt-2 border-t border-zinc-200 space-y-2">
+              <div className="text-xs font-semibold text-zinc-700">{t("auditor.autoTriggersTitle")}</div>
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 text-xs text-zinc-700">
                 <label className="inline-flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={autoAuditPublish}
                     onChange={(e) => setAutoAuditPublish(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600"
+                    className="rounded border-zinc-300 accent-zinc-900"
                   />
                   <span>{t("auditor.autoPublishLabel")}</span>
                 </label>
@@ -455,7 +471,7 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                     type="checkbox"
                     checked={autoAuditSubmissions}
                     onChange={(e) => setAutoAuditSubmissions(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600"
+                    className="rounded border-zinc-300 accent-zinc-900"
                   />
                   <span>{t("auditor.autoSubmissionLabel")}</span>
                 </label>
@@ -464,7 +480,7 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] font-mono text-zinc-400">
               {config?.updated_at ? t("auditor.updatedAt", { time: formatDateTime(config.updated_at) }) : ""}
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -472,15 +488,15 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
                 type="button"
                 onClick={() => void handleTestConnection()}
                 disabled={testing || saving}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
               >
-                {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PlugZap className="w-3.5 h-3.5 text-indigo-600" />}
+                {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PlugZap className="w-3.5 h-3.5 text-zinc-700" />}
                 {testing ? t("auditor.testingBtn") : t("auditor.testBtn")}
               </button>
               <button
                 type="submit"
                 disabled={saving || testing}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50"
               >
                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 {saving ? t("common.saving") : t("auditor.saveBtn")}
@@ -490,14 +506,14 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
         </form>
       ) : (
         <div className="space-y-3">
-          <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-600">
+          <div className="rounded-xl bg-zinc-50 border border-zinc-200 px-4 py-3 text-xs text-zinc-600">
             {t("auditor.readonlyHint")}
           </div>
           {config && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+            <div className="rounded-xl border border-zinc-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               <div>
-                <div className="text-slate-500">{t("auditor.summaryProvider")}</div>
-                <div className="font-semibold text-slate-900 mt-0.5">
+                <div className="text-zinc-500">{t("auditor.summaryProvider")}</div>
+                <div className="font-semibold text-zinc-900 mt-0.5">
                   {config.provider === "openai_compatible"
                     ? t("auditor.providerOpenai")
                     : t("auditor.providerHeuristic")}
@@ -506,49 +522,51 @@ export default function SemanticAuditorCard({ project, onConfigChange }: Props) 
               {config.provider === "openai_compatible" && (
                 <>
                   <div>
-                    <div className="text-slate-500">{t("auditor.summaryModel")}</div>
-                    <div className="font-mono font-semibold text-slate-900 mt-0.5">{config.model}</div>
+                    <div className="text-zinc-500">{t("auditor.summaryModel")}</div>
+                    <div className="font-mono font-semibold text-zinc-900 mt-0.5">{config.model}</div>
                   </div>
                   <div>
-                    <div className="text-slate-500">{t("auditor.summaryEndpoint")}</div>
-                    <div className="font-mono text-slate-800 mt-0.5 truncate" title={config.base_url}>
+                    <div className="text-zinc-500">{t("auditor.summaryEndpoint")}</div>
+                    <div className="font-mono text-zinc-800 mt-0.5 truncate" title={config.base_url}>
                       {config.base_url}
                     </div>
                   </div>
                   <div>
-                    <div className="text-slate-500">{t("auditor.apiKeyLabel")}</div>
-                    <div className="font-mono text-slate-800 mt-0.5">
+                    <div className="text-zinc-500">{t("auditor.apiKeyLabel")}</div>
+                    <div className="font-mono text-zinc-800 mt-0.5">
                       {config.has_api_key ? config.api_key_hint || "****" : t("auditor.apiKeyNotSet")}
                     </div>
                   </div>
                 </>
               )}
               <div>
-                <div className="text-slate-500">{t("auditor.summaryTimeout")}</div>
-                <div className="font-semibold text-slate-900 mt-0.5">
+                <div className="text-zinc-500">{t("auditor.summaryTimeout")}</div>
+                <div className="font-semibold text-zinc-900 mt-0.5 tabular-nums">
                   {t("auditor.summaryTimeoutSeconds", { seconds: config.timeout_seconds })}
                 </div>
               </div>
               <div>
-                <div className="text-slate-500">{t("auditor.summaryAutoPublish")}</div>
-                <div className="font-semibold text-slate-900 mt-0.5">
+                <div className="text-zinc-500">{t("auditor.summaryAutoPublish")}</div>
+                <div className="font-semibold text-zinc-900 mt-0.5">
                   {config.auto_audit_task_publish ? t("auditor.on") : t("auditor.off")}
                 </div>
               </div>
               <div>
-                <div className="text-slate-500">{t("auditor.summaryAutoSubmission")}</div>
-                <div className="font-semibold text-slate-900 mt-0.5">
+                <div className="text-zinc-500">{t("auditor.summaryAutoSubmission")}</div>
+                <div className="font-semibold text-zinc-900 mt-0.5">
                   {config.auto_audit_submissions ? t("auditor.on") : t("auditor.off")}
                 </div>
               </div>
               {config.updated_at && (
-                <div className="sm:col-span-2 lg:col-span-3 text-[11px] text-slate-400 pt-1 border-t border-slate-100">
+                <div className="sm:col-span-2 lg:col-span-3 text-[11px] font-mono text-zinc-400 pt-1 border-t border-zinc-100">
                   {t("auditor.updatedAt", { time: formatDateTime(config.updated_at) })}
                 </div>
               )}
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

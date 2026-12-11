@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   ExternalLink,
   FileCheck2,
@@ -23,6 +25,7 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { SimpleMarkdownView } from "@/components/SimpleMarkdown";
 import { apiFetch, getApiBase } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import type {
@@ -40,6 +43,8 @@ interface Props {
   project: Project;
   tasks: TaskItem[];
   submissions: Submission[];
+  initialQueue?: "pending" | "blocked";
+  queueTick?: number;
   onRefresh: () => Promise<void>;
 }
 
@@ -63,45 +68,45 @@ function VerificationBadges({ submission }: { submission: Submission }) {
   return (
     <div className="inline-flex flex-wrap items-center gap-1.5">
       {isCiVerified ? (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
-          <ShieldCheck className="w-3.5 h-3.5" />
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80 font-medium">
+          <ShieldCheck className="w-3 h-3" />
           {t("reviews.ciVerified")}
         </span>
       ) : isCliVerified ? (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-          <ShieldCheck className="w-3.5 h-3.5" />
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-medium">
+          <ShieldCheck className="w-3 h-3" />
           {t("reviews.cliVerified")}
         </span>
       ) : (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-medium">
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200 font-medium">
           <FileText className="w-3 h-3" />
           {t("reviews.selfReported")}
         </span>
       )}
 
       {ciStatus === "passed" && (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-800 border border-emerald-200 font-medium">
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-medium">
           <CheckCircle2 className="w-3 h-3" />
           {t("reviews.ciPassed")}
         </span>
       )}
 
       {ciStatus === "failed" && (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-medium">
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/80 font-medium">
           <XCircle className="w-3 h-3" />
           {t("reviews.ciFailed")}
         </span>
       )}
 
       {ciStatus === "pending" && (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-medium">
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/80 font-medium">
           <Clock className="w-3 h-3" />
           {t("reviews.ciPending")}
         </span>
       )}
 
       {(isCliVerified || (isCiVerified && !ciStatus)) && testPassed === true && (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-emerald-100/80 text-emerald-800 border border-emerald-200 font-medium">
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-medium font-mono">
           <CheckCircle2 className="w-3 h-3" />
           {t("reviews.testsPassed")}
           {exitCode !== null ? ` · exit ${exitCode}` : ""}
@@ -109,7 +114,7 @@ function VerificationBadges({ submission }: { submission: Submission }) {
       )}
 
       {(isCliVerified || (isCiVerified && !ciStatus)) && testPassed === false && (
-        <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 font-medium">
+        <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/80 font-medium font-mono">
           <XCircle className="w-3 h-3" />
           {t("reviews.testsFailed")}
           {exitCode !== null ? ` · exit ${exitCode}` : ""}
@@ -147,61 +152,61 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
 
   return (
     <div
-      className={`rounded-xl border bg-white p-3.5 space-y-2.5 text-xs ${
+      className={`rounded-lg border bg-white p-3.5 space-y-2.5 text-xs ${
         isCiVerified
-          ? "border-indigo-200/80"
+          ? "border-blue-200/80"
           : isCliVerified
             ? "border-emerald-200/80"
-            : "border-slate-200"
+            : "border-zinc-200"
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-800">
+        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-zinc-900">
           <ShieldCheck
             className={`w-4 h-4 ${
-              isCiVerified ? "text-indigo-600" : isCliVerified ? "text-emerald-600" : "text-slate-500"
+              isCiVerified ? "text-blue-600" : isCliVerified ? "text-emerald-600" : "text-zinc-500"
             }`}
           />
           <span>{isCiVerified ? t("reviews.ciEvidenceTitle") : t("reviews.evidenceTitle")}</span>
           {meta.cli_version && (
-            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono font-normal">
+            <span className="px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-700 font-mono font-normal">
               coop-cli v{meta.cli_version}
             </span>
           )}
           {meta.ci_provider && (
-            <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono font-normal">
+            <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-mono font-normal">
               {meta.ci_provider}
             </span>
           )}
         </div>
         {verifiedTime && (
-          <span className="inline-flex items-center gap-1 text-slate-500">
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-400 tabular-nums">
             <Clock className="w-3 h-3" />
             {verifiedTime}
           </span>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-zinc-600">
         {hasCiDetails && (
-          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-lg bg-indigo-50/60 border border-indigo-200/70 px-2.5 py-2">
+          <div className="sm:col-span-2 flex flex-wrap items-center gap-2 rounded-lg bg-zinc-50 border border-zinc-200 px-2.5 py-2">
             {meta.ci_provider && (
               <span className="inline-flex items-center gap-1">
-                <span className="text-slate-500">{t("reviews.ciProviderLabel")}</span>
-                <code className="font-mono text-indigo-800">{meta.ci_provider}</code>
+                <span className="text-zinc-500">{t("reviews.ciProviderLabel")}</span>
+                <code className="font-mono text-zinc-900">{meta.ci_provider}</code>
               </span>
             )}
             {meta.repo_full_name && (
               <span className="inline-flex items-center gap-1">
-                <span className="text-slate-500">{t("reviews.ciRepoLabel")}</span>
-                <code className="font-mono text-slate-800">{meta.repo_full_name}</code>
+                <span className="text-zinc-500">{t("reviews.ciRepoLabel")}</span>
+                <code className="font-mono text-zinc-900">{meta.repo_full_name}</code>
               </span>
             )}
             {meta.workflow_name && (
               <span className="inline-flex items-center gap-1">
-                <Workflow className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                <span className="text-slate-500">{t("reviews.ciWorkflowLabel")}</span>
-                <code className="font-mono text-slate-800">{meta.workflow_name}</code>
+                <Workflow className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                <span className="text-zinc-500">{t("reviews.ciWorkflowLabel")}</span>
+                <code className="font-mono text-zinc-900">{meta.workflow_name}</code>
               </span>
             )}
             {prNumber !== null &&
@@ -210,15 +215,15 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
                   href={prHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-700 font-medium hover:bg-indigo-50"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-zinc-200 text-zinc-800 font-medium hover:bg-zinc-100"
                 >
                   <GitPullRequest className="w-3 h-3" />
                   <span>{t("reviews.ciPrBadge", { number: prNumber })}</span>
-                  {meta.pr_title && <span className="max-w-48 truncate text-slate-600">· {meta.pr_title}</span>}
+                  {meta.pr_title && <span className="max-w-48 truncate text-zinc-500">· {meta.pr_title}</span>}
                   <ExternalLink className="w-3 h-3" />
                 </a>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-medium">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-zinc-200 text-zinc-700 font-medium">
                   <GitPullRequest className="w-3 h-3" />
                   <span>{t("reviews.ciPrBadge", { number: prNumber })}</span>
                 </span>
@@ -228,7 +233,7 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
                 href={ciRunHref}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600 text-white font-medium hover:bg-indigo-700"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-900 text-white font-medium hover:bg-zinc-800"
               >
                 <span>{t("reviews.ciViewRun")}</span>
                 <ExternalLink className="w-3 h-3" />
@@ -238,8 +243,8 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
         )}
         {meta.base_ref && (
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-slate-500">{t("reviews.baseRef")}</span>
-            <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 font-mono">{meta.base_ref}</code>
+            <span className="text-zinc-500">{t("reviews.baseRef")}</span>
+            <code className="scope-chip">{meta.base_ref}</code>
           </div>
         )}
 
@@ -247,14 +252,14 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
           <div className="flex items-center gap-2 flex-wrap">
             {meta.git_branch && (
               <span className="inline-flex items-center gap-1">
-                <GitBranch className="w-3.5 h-3.5 text-slate-400" />
-                <code className="font-mono text-slate-800">{meta.git_branch}</code>
+                <GitBranch className="w-3.5 h-3.5 text-zinc-400" />
+                <code className="font-mono text-zinc-800">{meta.git_branch}</code>
               </span>
             )}
             {meta.git_commit_sha && (
               <span className="inline-flex items-center gap-1" title={meta.git_commit_sha}>
-                <GitCommitHorizontal className="w-3.5 h-3.5 text-slate-400" />
-                <code className="font-mono text-slate-800">{meta.git_commit_sha.slice(0, 10)}</code>
+                <GitCommitHorizontal className="w-3.5 h-3.5 text-zinc-400" />
+                <code className="font-mono text-zinc-800">{meta.git_commit_sha.slice(0, 10)}</code>
               </span>
             )}
           </div>
@@ -262,21 +267,21 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
 
         {(diffFilesCount !== null || meta.diff_stat) && (
           <div className="sm:col-span-2 flex items-start gap-1.5 flex-wrap">
-            <FileDiff className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+            <FileDiff className="w-3.5 h-3.5 text-zinc-400 mt-0.5 shrink-0" />
             <div className="flex flex-wrap items-center gap-1.5">
               {diffFilesCount !== null && (
-                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium tabular-nums">
                   {t("reviews.diffFilesCount", { count: diffFilesCount })}
                 </span>
               )}
-              {meta.diff_stat && <code className="font-mono text-slate-700">{meta.diff_stat}</code>}
+              {meta.diff_stat && <code className="font-mono text-zinc-700">{meta.diff_stat}</code>}
             </div>
           </div>
         )}
 
         {meta.test_command && (
-          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5">
-            <code className="font-mono text-slate-800 break-all">$ {meta.test_command}</code>
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-50 border border-zinc-200 px-2.5 py-1.5">
+            <code className="font-mono text-zinc-800 break-all">$ {meta.test_command}</code>
             {testExitCode !== null && (
               <span
                 className={`shrink-0 px-1.5 py-0.5 rounded font-mono ${
@@ -293,17 +298,17 @@ function VerificationEvidenceCard({ submission }: { submission: Submission }) {
       </div>
 
       {outputTail && (
-        <details className="rounded-lg border border-slate-800 bg-slate-950 text-slate-100 overflow-hidden">
-          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-900 flex items-center justify-between gap-2">
+        <details className="rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-100 overflow-hidden">
+          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-900 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5">
               <Terminal className="w-3.5 h-3.5 text-emerald-400" />
               {t("reviews.outputTailSummary")}
             </span>
-            <span className="text-[11px] text-slate-400 font-mono">
+            <span className="text-[11px] text-zinc-400 font-mono tabular-nums">
               {t("reviews.outputLines", { count: outputLineCount })}
             </span>
           </summary>
-          <pre className="border-t border-slate-800 px-3 py-2.5 text-[11px] leading-relaxed font-mono text-emerald-200 whitespace-pre-wrap break-all max-h-64 overflow-y-auto">
+          <pre className="border-t border-zinc-800 px-3 py-2.5 text-[11px] leading-relaxed font-mono text-emerald-300 whitespace-pre-wrap break-all max-h-64 overflow-y-auto">
             {outputTail}
           </pre>
         </details>
@@ -376,15 +381,15 @@ function SemanticPreReviewPanel({
   const statusMeta = auditRun ? getAuditStatusMeta(auditRun.status, t) : null;
 
   return (
-    <div className="rounded-xl border border-indigo-200/80 bg-white p-3.5 space-y-3 text-xs">
+    <div className="rounded-lg border border-zinc-200 bg-white p-3.5 space-y-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900">
-            <Sparkles className="w-4 h-4 text-indigo-600" />
+          <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-900">
+            <Sparkles className="w-3.5 h-3.5 text-zinc-700" />
             {t("auditor.reviewPanelTitle")}
           </span>
           {auditRun && statusMeta && (
-            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-medium ${statusMeta.badgeClass}`}>
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-medium ${statusMeta.badgeClass}`}>
               {auditRun.status === "passed" ? (
                 <CheckCircle2 className="w-3 h-3" />
               ) : auditRun.status === "warning" ? (
@@ -396,7 +401,7 @@ function SemanticPreReviewPanel({
             </span>
           )}
           {auditRun && (
-            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+            <span className="px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200 font-mono tabular-nums">
               {auditRun.score !== null
                 ? t("auditor.scoreLabel", { score: auditRun.score })
                 : t("auditor.scoreNA")}
@@ -406,7 +411,7 @@ function SemanticPreReviewPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           {auditRun && (
-            <span className="text-[11px] text-slate-500 font-mono">
+            <span className="text-[11px] text-zinc-400 font-mono">
               {t("auditor.runMeta", {
                 provider: auditRun.provider,
                 model: auditRun.model,
@@ -421,12 +426,12 @@ function SemanticPreReviewPanel({
               onClick={() => onRunAudit(submission)}
               disabled={running || auditorDisabled}
               title={auditorDisabled ? t("auditor.reviewDisabledHint") : undefined}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-zinc-200 bg-zinc-50 text-zinc-800 font-medium hover:bg-zinc-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
             >
               {running ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3.5 h-3.5 text-zinc-600" />
               )}
               {running
                 ? t("auditor.reviewRunningBtn")
@@ -439,19 +444,19 @@ function SemanticPreReviewPanel({
       </div>
 
       {!auditRun ? (
-        <p className="text-slate-500">
+        <p className="text-zinc-500">
           {auditorDisabled ? t("auditor.reviewDisabledHint") : t("auditor.reviewEmptyHint")}
         </p>
       ) : (
         <div className="space-y-2.5">
-          <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-slate-700 leading-relaxed">
-            <span className="font-semibold text-slate-900">{t("auditor.summaryLabel")}</span>
+          <div className="rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-zinc-700 leading-relaxed">
+            <span className="font-semibold text-zinc-900">{t("auditor.summaryLabel")}</span>
             {auditRun.summary || t("auditor.noSummary")}
           </div>
 
           {auditRun.criteria_checks.length > 0 && (
             <div className="space-y-1.5">
-              <div className="font-semibold text-slate-800">
+              <div className="font-semibold text-zinc-800">
                 {t("auditor.criteriaChecksTitle", { count: auditRun.criteria_checks.length })}
               </div>
               <div className="space-y-1.5">
@@ -460,14 +465,14 @@ function SemanticPreReviewPanel({
                   return (
                     <div
                       key={idx}
-                      className="rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-2 flex flex-col sm:flex-row sm:items-start justify-between gap-2"
+                      className="rounded-lg border border-zinc-200 bg-zinc-50/50 px-3 py-2 flex flex-col sm:flex-row sm:items-start justify-between gap-2"
                     >
                       <div className="space-y-0.5 min-w-0">
-                        <div className="font-medium text-slate-900">{item.criterion}</div>
-                        {item.note && <div className="text-slate-600">{item.note}</div>}
+                        <div className="font-medium text-zinc-900">{item.criterion}</div>
+                        {item.note && <div className="text-zinc-600">{item.note}</div>}
                       </div>
                       <span
-                        className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-medium ${itemMeta.badgeClass}`}
+                        className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-medium ${itemMeta.badgeClass}`}
                       >
                         {item.status === "met" ? (
                           <CheckCircle2 className="w-3 h-3" />
@@ -500,12 +505,12 @@ function SemanticPreReviewPanel({
           )}
 
           {auditRun.suggestions.length > 0 && (
-            <div className="rounded-lg bg-indigo-50/70 border border-indigo-200 p-2.5 space-y-1">
-              <div className="font-semibold text-indigo-800 flex items-center gap-1">
-                <Lightbulb className="w-3.5 h-3.5" />
+            <div className="rounded-lg bg-zinc-50 border border-zinc-200 p-2.5 space-y-1">
+              <div className="font-semibold text-zinc-900 flex items-center gap-1">
+                <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
                 {t("auditor.suggestionsTitle", { count: auditRun.suggestions.length })}
               </div>
-              <ul className="list-disc pl-4 space-y-0.5 text-indigo-900">
+              <ul className="list-disc pl-4 space-y-0.5 text-zinc-700">
                 {auditRun.suggestions.map((s, idx) => (
                   <li key={idx}>{s}</li>
                 ))}
@@ -518,7 +523,14 @@ function SemanticPreReviewPanel({
   );
 }
 
-export default function ReviewsTab({ project, tasks, submissions, onRefresh }: Props) {
+export default function ReviewsTab({
+  project,
+  tasks,
+  submissions,
+  initialQueue,
+  queueTick = 0,
+  onRefresh,
+}: Props) {
   const { locale, t } = useI18n();
   const canWaive = project.my_permissions.includes("task:waive_scope");
   const canReview =
@@ -528,6 +540,23 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
   const taskMap = new Map(tasks.map((tItem) => [tItem.id, tItem]));
   const scopeBlockedSubs = submissions.filter((s) => s.status === "scope_blocked");
   const inReviewTasks = tasks.filter((tItem) => tItem.status === "in_review");
+
+  const [queueTab, setQueueTab] = useState<"pending" | "blocked">(() => {
+    if (initialQueue) return initialQueue;
+    if (inReviewTasks.length === 0 && scopeBlockedSubs.length > 0) return "blocked";
+    return "pending";
+  });
+  const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (initialQueue) {
+      setQueueTab(initialQueue);
+    }
+  }, [initialQueue, queueTick]);
+
+  function toggleCardDetails(id: string) {
+    setExpandedCardIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
 
   const [waiveTarget, setWaiveTarget] = useState<Submission | null>(null);
   const [waiveReason, setWaiveReason] = useState("");
@@ -647,9 +676,51 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
 
   return (
     <div className="space-y-6">
+      {/* Queue Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center rounded-xl border border-zinc-200 bg-zinc-100/80 p-1 text-xs font-medium">
+          <button
+            type="button"
+            onClick={() => setQueueTab("pending")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition ${
+              queueTab === "pending"
+                ? "bg-white text-zinc-950 shadow-xs"
+                : "text-zinc-600 hover:text-zinc-950"
+            }`}
+          >
+            <FileCheck2 className="w-3.5 h-3.5" />
+            <span>{t("reviews.tabPending")}</span>
+            <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
+              {inReviewTasks.length}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setQueueTab("blocked")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition ${
+              queueTab === "blocked"
+                ? "bg-white text-zinc-950 shadow-xs"
+                : "text-zinc-600 hover:text-zinc-950"
+            }`}
+          >
+            <ShieldAlert
+              className={`w-3.5 h-3.5 ${scopeBlockedSubs.length > 0 ? "text-rose-600" : ""}`}
+            />
+            <span>{t("reviews.tabBlocked")}</span>
+            {scopeBlockedSubs.length > 0 ? (
+              <span className="px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded bg-rose-50 text-rose-700 border border-rose-200">
+                {scopeBlockedSubs.length}
+              </span>
+            ) : (
+              <span className="text-[11px] font-mono text-zinc-400 tabular-nums">0</span>
+            )}
+          </button>
+        </div>
+      </div>
+
       {feedback && (
         <div
-          className={`rounded-xl px-4 py-3 text-sm border ${
+          className={`rounded-xl px-4 py-3 text-xs border ${
             feedback.type === "ok"
               ? "bg-emerald-50 border-emerald-200 text-emerald-800"
               : "bg-rose-50 border-rose-200 text-rose-700"
@@ -659,199 +730,314 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
         </div>
       )}
 
-      {/* Out-of-bounds blocked submissions */}
-      {scopeBlockedSubs.length > 0 && (
+      {queueTab === "blocked" ? (
         <div className="space-y-3">
-          <h2 className="text-base font-bold text-rose-700 flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5" />
+          <h2 className="text-sm font-semibold text-zinc-950 flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-rose-600" />
             {t("reviews.blockedQueueTitle")}
           </h2>
-          {scopeBlockedSubs.map((sub) => {
-            const matchedTask = taskMap.get(sub.task_id);
-            return (
-              <div key={sub.id} className="bg-rose-50/60 rounded-2xl border border-rose-200 p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-slate-900">{matchedTask?.title || sub.task_id}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-medium">
-                      {t("reviews.scopeBlockedBadge")}
-                    </span>
-                    <VerificationBadges submission={sub} />
+          {scopeBlockedSubs.length === 0 ? (
+            <div className="bg-white rounded-xl border border-dashed border-zinc-300 p-10 text-center text-xs text-zinc-500">
+              {t("conflicts.emptyDesc")}
+            </div>
+          ) : (
+            scopeBlockedSubs.map((sub) => {
+              const matchedTask = taskMap.get(sub.task_id);
+              const detailsOpen = Boolean(expandedCardIds[sub.id]);
+              const showPreReview = Boolean(
+                auditorConfig?.enabled || latestSubmissionAudits[sub.id]
+              );
+              return (
+                <div
+                  key={sub.id}
+                  className="bg-white rounded-xl border border-rose-200 border-l-4 border-l-rose-500 p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-sm text-zinc-950">
+                        {matchedTask?.title || sub.task_id}
+                      </span>
+                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 font-medium">
+                        {t("reviews.scopeBlockedBadge")}
+                      </span>
+                      <VerificationBadges submission={sub} />
+                    </div>
+                    {canWaive && (
+                      <button
+                        onClick={() => {
+                          setWaiveTarget(sub);
+                          setWaiveReason("");
+                        }}
+                        className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition"
+                      >
+                        {t("reviews.waiveBtn")}
+                      </button>
+                    )}
                   </div>
-                  {canWaive && (
-                    <button
-                      onClick={() => {
-                        setWaiveTarget(sub);
-                        setWaiveReason("");
-                      }}
-                      className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700"
-                    >
-                      {t("reviews.waiveBtn")}
-                    </button>
+                  <p className="text-xs text-zinc-700 leading-relaxed">{sub.summary}</p>
+                  <div className="text-xs flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-rose-700">{t("reviews.outOfBoundsPaths")}</span>
+                    {sub.out_of_bounds_scopes.map((s) => (
+                      <code
+                        key={s}
+                        className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 font-mono text-rose-800 text-[11px]"
+                      >
+                        {s}
+                      </code>
+                    ))}
+                  </div>
+
+                  {(hasVerificationMetadata(sub.verification_metadata) || showPreReview) && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => toggleCardDetails(sub.id)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 hover:text-zinc-950 transition"
+                      >
+                        {detailsOpen ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                        {detailsOpen ? t("reviews.hideDetails") : t("reviews.showDetails")}
+                      </button>
+                    </div>
+                  )}
+
+                  {detailsOpen && (
+                    <div className="space-y-3 pt-1">
+                      <VerificationEvidenceCard submission={sub} />
+                      {showPreReview && (
+                        <SemanticPreReviewPanel
+                          submission={sub}
+                          auditRun={latestSubmissionAudits[sub.id]}
+                          auditorConfig={auditorConfig}
+                          canTrigger={canRunAudit}
+                          running={auditingSubmissionId === sub.id}
+                          onRunAudit={handleRunSubmissionAudit}
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
-                <p className="text-sm text-slate-700">{sub.summary}</p>
-                <div className="text-xs">
-                  <span className="font-semibold text-rose-700">{t("reviews.outOfBoundsPaths")}</span>
-                  {sub.out_of_bounds_scopes.map((s) => (
-                    <span key={s} className="ml-1.5 px-2 py-0.5 rounded bg-rose-100 font-mono text-rose-800">
-                      {s}
-                    </span>
-                  ))}
+              );
+            })
+          )}
+        </div>
+      ) : (
+        /* Pending Review Queue */
+        <div className="space-y-4">
+          <h2 className="text-sm font-semibold text-zinc-950 flex items-center gap-2">
+            <FileCheck2 className="w-4 h-4 text-zinc-700" />
+            {t("reviews.pendingQueueTitle", { count: inReviewTasks.length })}
+          </h2>
+
+          {inReviewTasks.length === 0 ? (
+            <div className="bg-white rounded-xl border border-dashed border-zinc-300 p-10 text-center text-xs text-zinc-500">
+              {t("reviews.emptyPending")}
+            </div>
+          ) : (
+            inReviewTasks.map((task) => {
+              const latestSub = submissions.find(
+                (s) => s.task_id === task.id && s.status !== "scope_blocked"
+              );
+              const detailsOpen = Boolean(expandedCardIds[task.id]);
+              const showPreReview = Boolean(
+                latestSub && (auditorConfig?.enabled || latestSubmissionAudits[latestSub.id])
+              );
+              const hasExpandableBody = Boolean(
+                latestSub &&
+                  (hasVerificationMetadata(latestSub.verification_metadata) ||
+                    latestSub.git_branch ||
+                    latestSub.git_commit_sha ||
+                    latestSub.pr_url ||
+                    latestSub.deliverable_markdown ||
+                    latestSub.attachments.length > 0 ||
+                    showPreReview)
+              );
+
+              return (
+                <div key={task.id} className="bg-white rounded-xl border border-zinc-200 p-5 space-y-3.5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-semibold text-zinc-950">{task.title}</h3>
+                        {!task.is_leaf && (
+                          <span className="text-[11px] px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200 text-zinc-700">
+                            {t("reviews.parentIntegrationBadge")}
+                          </span>
+                        )}
+                        {latestSub?.status === "pre_approved" && (
+                          <span className="text-[11px] px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-medium">
+                            {t("reviews.preApprovedBadge")}
+                          </span>
+                        )}
+                      </div>
+                      {task.goal_alignment && (
+                        <p className="text-xs text-zinc-500 mt-1">
+                          {t("reviews.goalAlignment", { goal: task.goal_alignment })}
+                        </p>
+                      )}
+                    </div>
+                    {canReview && (
+                      <button
+                        onClick={() => openReviewModal(task)}
+                        className="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 transition shrink-0"
+                      >
+                        {t("reviews.openChecklistBtn")}
+                      </button>
+                    )}
+                  </div>
+
+                  {latestSub && (
+                    <div className="rounded-xl bg-zinc-50/70 border border-zinc-200 p-4 space-y-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-semibold text-zinc-900">
+                          {t("reviews.deliverySummary", { summary: latestSub.summary })}
+                        </div>
+                        <VerificationBadges submission={latestSub} />
+                      </div>
+
+                      {latestSub.waiver_reason && (
+                        <div className="flex items-center gap-1.5 text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t("reviews.waivedNote", { reason: latestSub.waiver_reason })}</span>
+                        </div>
+                      )}
+
+                      {latestSub.changed_scopes.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-zinc-500">{t("reviews.changedListLabel")}</span>
+                          {latestSub.changed_scopes.map((s) => (
+                            <code key={s} className="scope-chip">
+                              {s}
+                            </code>
+                          ))}
+                        </div>
+                      )}
+
+                      {hasExpandableBody && (
+                        <div className="pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleCardDetails(task.id)}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 hover:text-zinc-950 transition"
+                          >
+                            {detailsOpen ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                            {detailsOpen ? t("reviews.hideDetails") : t("reviews.showDetails")}
+                          </button>
+                        </div>
+                      )}
+
+                      {detailsOpen && (
+                        <div className="space-y-4 pt-2 border-t border-zinc-200/70">
+                          {(hasVerificationMetadata(latestSub.verification_metadata) ||
+                            latestSub.git_branch ||
+                            latestSub.git_commit_sha ||
+                            latestSub.pr_url) && (
+                            <div className="space-y-2">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                                {t("reviews.tierEvidence")}
+                              </div>
+                              <div className="flex flex-wrap gap-3 text-zinc-600">
+                                {latestSub.git_branch && (
+                                  <span>
+                                    {t("reviews.branchLabel")}
+                                    <code className="font-mono text-zinc-900">{latestSub.git_branch}</code>
+                                  </span>
+                                )}
+                                {latestSub.git_commit_sha && (
+                                  <span>
+                                    {t("reviews.commitLabel")}
+                                    <code className="font-mono text-zinc-900">
+                                      {latestSub.git_commit_sha.slice(0, 10)}
+                                    </code>
+                                  </span>
+                                )}
+                                {latestSub.pr_url && (
+                                  <a
+                                    href={latestSub.pr_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-zinc-900 font-medium hover:underline"
+                                  >
+                                    {t("reviews.viewPr")} <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                              <VerificationEvidenceCard submission={latestSub} />
+                            </div>
+                          )}
+
+                          {showPreReview && (
+                            <div className="space-y-2">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                                {t("reviews.tierPreReview")}
+                              </div>
+                              <SemanticPreReviewPanel
+                                submission={latestSub}
+                                auditRun={latestSubmissionAudits[latestSub.id]}
+                                auditorConfig={auditorConfig}
+                                canTrigger={canRunAudit}
+                                running={auditingSubmissionId === latestSub.id}
+                                onRunAudit={handleRunSubmissionAudit}
+                              />
+                            </div>
+                          )}
+
+                          <div className="space-y-2">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                              {t("reviews.tierDeliverable")}
+                            </div>
+                            {latestSub.deliverable_markdown ? (
+                              <div className="rounded-lg bg-white border border-zinc-200 p-4 max-h-64 overflow-y-auto">
+                                <SimpleMarkdownView markdown={latestSub.deliverable_markdown} />
+                              </div>
+                            ) : (
+                              <div className="rounded-lg bg-white border border-zinc-200 px-3 py-2 text-zinc-400">
+                                {t("reviews.noMarkdown")}
+                              </div>
+                            )}
+                            {latestSub.attachments.length > 0 && (
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                {latestSub.attachments.map((att, idx) => (
+                                  <a
+                                    key={idx}
+                                    href={`${getApiBase()}${att.url}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-2.5 py-1 rounded-md bg-white border border-zinc-200 text-zinc-800 hover:bg-zinc-50 hover:underline"
+                                  >
+                                    {att.filename}
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <VerificationEvidenceCard submission={sub} />
-                <SemanticPreReviewPanel
-                  submission={sub}
-                  auditRun={latestSubmissionAudits[sub.id]}
-                  auditorConfig={auditorConfig}
-                  canTrigger={canRunAudit}
-                  running={auditingSubmissionId === sub.id}
-                  onRunAudit={handleRunSubmissionAudit}
-                />
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       )}
 
-      {/* Pending Review Queue */}
-      <div className="space-y-4">
-        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-          <FileCheck2 className="w-5 h-5 text-purple-600" />
-          {t("reviews.pendingQueueTitle", { count: inReviewTasks.length })}
-        </h2>
-
-        {inReviewTasks.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-            {t("reviews.emptyPending")}
-          </div>
-        ) : (
-          inReviewTasks.map((task) => {
-            const latestSub = submissions.find((s) => s.task_id === task.id && s.status !== "scope_blocked");
-            return (
-              <div key={task.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base font-bold text-slate-900">{task.title}</h3>
-                      {!task.is_leaf && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                          {t("reviews.parentIntegrationBadge")}
-                        </span>
-                      )}
-                      {latestSub?.status === "pre_approved" && (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                          {t("reviews.preApprovedBadge")}
-                        </span>
-                      )}
-                    </div>
-                    {task.goal_alignment && (
-                      <p className="text-xs text-slate-500 mt-1">
-                        {t("reviews.goalAlignment", { goal: task.goal_alignment })}
-                      </p>
-                    )}
-                  </div>
-                  {canReview && (
-                    <button
-                      onClick={() => openReviewModal(task)}
-                      className="px-4 py-2 text-xs font-medium rounded-lg bg-purple-600 text-white hover:bg-purple-700"
-                    >
-                      {t("reviews.openChecklistBtn")}
-                    </button>
-                  )}
-                </div>
-
-                {latestSub && (
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="font-semibold text-slate-800">
-                        {t("reviews.deliverySummary", { summary: latestSub.summary })}
-                      </div>
-                      <VerificationBadges submission={latestSub} />
-                    </div>
-                    {latestSub.waiver_reason && (
-                      <div className="flex items-center gap-1.5 text-amber-800 bg-amber-50 border border-amber-200 rounded px-2.5 py-1.5">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t("reviews.waivedNote", { reason: latestSub.waiver_reason })}</span>
-                      </div>
-                    )}
-                    <div className="flex flex-wrap gap-3 text-slate-600">
-                      {latestSub.git_branch && (
-                        <span>
-                          {t("reviews.branchLabel")}
-                          <code className="font-mono">{latestSub.git_branch}</code>
-                        </span>
-                      )}
-                      {latestSub.git_commit_sha && (
-                        <span>
-                          {t("reviews.commitLabel")}
-                          <code className="font-mono">{latestSub.git_commit_sha.slice(0, 10)}</code>
-                        </span>
-                      )}
-                      {latestSub.pr_url && (
-                        <a
-                          href={latestSub.pr_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-indigo-600 hover:underline"
-                        >
-                          {t("reviews.viewPr")} <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
-                    </div>
-                    <VerificationEvidenceCard submission={latestSub} />
-                    <SemanticPreReviewPanel
-                      submission={latestSub}
-                      auditRun={latestSubmissionAudits[latestSub.id]}
-                      auditorConfig={auditorConfig}
-                      canTrigger={canRunAudit}
-                      running={auditingSubmissionId === latestSub.id}
-                      onRunAudit={handleRunSubmissionAudit}
-                    />
-                    {latestSub.changed_scopes.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1">
-                        <span className="text-slate-500">{t("reviews.changedListLabel")}</span>
-                        {latestSub.changed_scopes.map((s) => (
-                          <span key={s} className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono">
-                            {s}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {latestSub.deliverable_markdown && (
-                      <pre className="rounded-lg bg-white border border-slate-200 p-3 whitespace-pre-wrap text-slate-800 max-h-48 overflow-y-auto">
-                        {latestSub.deliverable_markdown}
-                      </pre>
-                    )}
-                    {latestSub.attachments.length > 0 && (
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        {latestSub.attachments.map((att, idx) => (
-                          <a
-                            key={idx}
-                            href={`${getApiBase()}${att.url}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-2 py-1 rounded bg-white border border-slate-200 text-indigo-700 hover:underline"
-                          >
-                            📎 {att.filename}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
-      </div>
-
       {/* PM Waiver Modal */}
       {waiveTarget && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleWaive} className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-base font-bold text-slate-900">{t("reviews.waiveModalTitle")}</h3>
-            <p className="text-xs text-slate-600">
+        <div className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleWaive}
+            className="bg-white rounded-xl border border-zinc-200 shadow-2xl max-w-md w-full p-6 space-y-4"
+          >
+            <h3 className="text-sm font-semibold text-zinc-950">{t("reviews.waiveModalTitle")}</h3>
+            <p className="text-xs text-zinc-600 leading-relaxed">
               {t("reviews.waiveModalDescPrefix")}
               <span className="font-mono text-rose-700">{waiveTarget.out_of_bounds_scopes.join(", ")}</span>
               {t("reviews.waiveModalDescSuffix")}
@@ -862,19 +1048,19 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
               value={waiveReason}
               onChange={(e) => setWaiveReason(e.target.value)}
               placeholder={t("reviews.waiveReasonPlaceholder")}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setWaiveTarget(null)}
-                className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600"
+                className="px-3.5 py-1.5 text-xs rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
               >
                 {t("common.cancel")}
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-sm rounded-lg bg-amber-600 text-white font-medium hover:bg-amber-700"
+                className="px-4 py-1.5 text-xs rounded-lg bg-amber-600 text-white font-medium hover:bg-amber-700"
               >
                 {t("reviews.waiveConfirmBtn")}
               </button>
@@ -885,17 +1071,17 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
 
       {/* Review Checklist Modal */}
       {reviewTaskTarget && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 my-8">
-            <h3 className="text-base font-bold text-slate-900">
+        <div className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-xl border border-zinc-200 shadow-2xl max-w-lg w-full p-6 space-y-4 my-8">
+            <h3 className="text-sm font-semibold text-zinc-950">
               {t("reviews.reviewModalTitle", { title: reviewTaskTarget.title })}
             </h3>
             {reviewTaskTarget.acceptance_criteria.length === 0 ? (
-              <p className="text-xs text-slate-500">{t("reviews.noCriteria")}</p>
+              <p className="text-xs text-zinc-500">{t("reviews.noCriteria")}</p>
             ) : (
               <div className="space-y-3">
                 {reviewTaskTarget.acceptance_criteria.map((c) => (
-                  <div key={c.id} className="rounded-xl border border-slate-200 p-3 space-y-2 text-xs">
+                  <div key={c.id} className="rounded-lg border border-zinc-200 p-3 space-y-2 text-xs">
                     <label className="flex items-start gap-2 cursor-pointer">
                       <input
                         type="checkbox"
@@ -906,11 +1092,11 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                             [c.id]: { ...prev[c.id], passed: e.target.checked, note: prev[c.id]?.note || "" },
                           }))
                         }
-                        className="mt-0.5 rounded text-emerald-600"
+                        className="mt-0.5 rounded accent-emerald-600"
                       />
                       <div>
-                        <span className="font-semibold text-slate-800">{c.description}</span>
-                        <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                        <span className="font-semibold text-zinc-900">{c.description}</span>
+                        <span className="ml-2 px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-600">
                           {c.type === "automated_evidence"
                             ? t("reviews.criterionAuto")
                             : t("reviews.criterionManual")}
@@ -927,7 +1113,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                         }))
                       }
                       placeholder={t("reviews.criterionNotePlaceholder")}
-                      className="w-full rounded border border-slate-200 px-2.5 py-1 text-xs"
+                      className="w-full rounded-md border border-zinc-200 px-2.5 py-1.5 text-xs focus:border-zinc-900 focus:outline-none"
                     />
                   </div>
                 ))}
@@ -935,13 +1121,13 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">{t("reviews.commentLabel")}</label>
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("reviews.commentLabel")}</label>
               <textarea
                 rows={2}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder={t("reviews.commentPlaceholder")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
 
@@ -949,7 +1135,7 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
               <button
                 type="button"
                 onClick={() => setReviewTaskTarget(null)}
-                className="px-3 py-2 text-xs rounded-lg border border-slate-300 text-slate-600"
+                className="px-3.5 py-2 text-xs rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
               >
                 {t("common.close")}
               </button>
@@ -957,17 +1143,17 @@ export default function ReviewsTab({ project, tasks, submissions, onRefresh }: P
                 <button
                   type="button"
                   onClick={() => handleReviewSubmit("reject")}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-medium rounded-lg bg-rose-600 text-white hover:bg-rose-700"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-medium rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition"
                 >
-                  <XCircle className="w-4 h-4" />
+                  <XCircle className="w-3.5 h-3.5" />
                   {t("reviews.rejectBtn")}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleReviewSubmit("approve")}
-                  className="inline-flex items-center gap-1 px-4 py-2 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1 px-4 py-2 text-xs font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className="w-3.5 h-3.5" />
                   {t("reviews.approveBtn")}
                 </button>
               </div>

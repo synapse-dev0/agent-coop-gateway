@@ -128,39 +128,39 @@ export default function OAuthCallbackPage() {
   const preferHome = mode === "link" || hasSession;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-950 p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-8">
+    <div className="min-h-screen flex items-center justify-center bg-[#fafafa] bg-engineering-grid p-4">
+      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-zinc-200 p-8">
         <div className="flex items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <div className="h-9 w-9 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
               <Bot className="w-5 h-5" />
             </div>
-            <span className="font-bold text-slate-900 text-sm">{t("common.appName")}</span>
+            <span className="font-semibold text-zinc-950 text-sm">{t("common.appName")}</span>
           </div>
           <LanguageToggle />
         </div>
 
         {status === "exchanging" && (
           <div className="text-center py-6 space-y-3">
-            <div className="mx-auto h-12 w-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <Loader2 className="w-6 h-6 animate-spin" />
+            <div className="mx-auto h-11 w-11 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-900 flex items-center justify-center">
+              <Loader2 className="w-5 h-5 animate-spin" />
             </div>
-            <h1 className="text-lg font-bold text-slate-900">
+            <h1 className="text-base font-semibold text-zinc-950">
               {mode === "link" ? t("oauth.callbackTitleLink") : t("oauth.callbackTitle")}
             </h1>
-            <p className="text-sm text-slate-500">{t("oauth.callbackExchanging")}</p>
+            <p className="text-xs text-zinc-500">{t("oauth.callbackExchanging")}</p>
           </div>
         )}
 
         {status === "success" && (
           <div className="text-center py-6 space-y-3">
-            <div className="mx-auto h-12 w-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="w-7 h-7" />
+            <div className="mx-auto h-11 w-11 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
+              <CheckCircle2 className="w-6 h-6" />
             </div>
-            <h1 className="text-lg font-bold text-slate-900">
+            <h1 className="text-base font-semibold text-zinc-950">
               {mode === "link" ? t("oauth.callbackTitleLink") : t("oauth.callbackTitle")}
             </h1>
-            <p className="text-sm text-emerald-700">
+            <p className="text-xs text-emerald-700">
               {mode === "link" && provider
                 ? t("oauth.callbackLinkSuccess", { provider: providerLabel })
                 : t("oauth.callbackSuccess")}
@@ -170,33 +170,33 @@ export default function OAuthCallbackPage() {
 
         {status === "error" && (
           <div className="text-center py-2 space-y-4">
-            <div className="mx-auto h-12 w-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
-              <XCircle className="w-7 h-7" />
+            <div className="mx-auto h-11 w-11 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center">
+              <XCircle className="w-6 h-6" />
             </div>
-            <h1 className="text-lg font-bold text-slate-900">{t("oauth.callbackErrorTitle")}</h1>
-            <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 text-left">
+            <h1 className="text-base font-semibold text-zinc-950">{t("oauth.callbackErrorTitle")}</h1>
+            <div className="rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-700 text-left">
               {resolveErrorMessage()}
             </div>
             <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => router.replace("/login")}
-                className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1.5 transition ${
+                className={`flex-1 py-2 px-4 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition ${
                   preferHome
-                    ? "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                    : "bg-indigo-600 text-white hover:bg-indigo-700"
+                    ? "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+                    : "bg-zinc-900 text-white hover:bg-zinc-800"
                 }`}
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-3.5 h-3.5" />
                 {t("oauth.callbackBackLogin")}
               </button>
               <button
                 type="button"
                 onClick={() => router.replace("/")}
-                className={`flex-1 py-2.5 px-4 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1.5 transition ${
+                className={`flex-1 py-2 px-4 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition ${
                   preferHome
-                    ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                    : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "bg-zinc-900 text-white hover:bg-zinc-800"
+                    : "border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
                 }`}
               >
                 {t("oauth.callbackBackHome")}

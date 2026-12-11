@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Sparkles,
   Split,
+  Target,
   Unlock,
   Upload,
   XCircle,
@@ -49,6 +50,17 @@ interface Props {
   refreshTick?: number;
 }
 
+type StatusFilter = "all" | TaskItem["status"];
+
+const FILTER_STATUSES: TaskItem["status"][] = [
+  "ready",
+  "in_progress",
+  "in_review",
+  "blocked",
+  "draft",
+  "done",
+];
+
 export default function TasksTab({ project, tasks, members, onRefresh, refreshTick = 0 }: Props) {
   const { locale, t, formatDateTime, getStatusMeta, formatConflictMessage } = useI18n();
 
@@ -60,12 +72,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
   const canRelease = project.my_permissions.includes("task:release_lease");
   const canReadTask = project.my_permissions.includes("task:read");
 
-  const memberMap = new Map(members.map((m) => [m.user_id, m.display_name]));
-  const taskMap = new Map(tasks.map((tItem) => [tItem.id, tItem]));
+  const memberMap = useMemo(() => new Map(members.map((m) => [m.user_id, m.display_name])), [members]);
+  const taskMap = useMemo(() => new Map(tasks.map((tItem) => [tItem.id, tItem])), [tasks]);
 
   const [conflictBanner, setConflictBanner] = useState<ConflictDetail[]>([]);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
   const [viewMode, setViewMode] = useState<"tree" | "dag">("tree");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   // Create / Subtask Modal state
   const [createModalParent, setCreateModalParent] = useState<TaskItem | null | "root">(null);
@@ -100,6 +113,20 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
   const [latestAudits, setLatestAudits] = useState<Record<string, SemanticAuditRun>>({});
   const [auditingTaskId, setAuditingTaskId] = useState<string | null>(null);
   const [expandedAuditIds, setExpandedAuditIds] = useState<Record<string, boolean>>({});
+
+  const statusCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: tasks.length };
+    for (const s of FILTER_STATUSES) counts[s] = 0;
+    for (const tItem of tasks) {
+      counts[tItem.status] = (counts[tItem.status] || 0) + 1;
+    }
+    return counts;
+  }, [tasks]);
+
+  const filteredFlatTasks = useMemo(() => {
+    if (statusFilter === "all") return [];
+    return tasks.filter((tItem) => tItem.status === statusFilter);
+  }, [tasks, statusFilter]);
 
   const loadSemanticAudits = useCallback(async () => {
     try {
@@ -395,7 +422,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
   // Build recursive tree rows
   const roots = tasks.filter((tItem) => !tItem.parent_id || !taskMap.has(tItem.parent_id));
 
-  function renderTaskNode(task: TaskItem, depth: number): React.ReactNode {
+  function renderTaskNode(task: TaskItem, depth: number, skipChildren = false): React.ReactNode {
     const children = tasks.filter((tItem) => tItem.parent_id === task.id);
     const meta = getStatusMeta(task.status);
     const latestAudit = latestAudits[task.id];
@@ -405,26 +432,36 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
     const auditBadge = latestAudit ? getAuditBadgeStyle(latestAudit.status) : null;
 
     return (
-      <div key={task.id} className={depth > 0 ? "ml-6 pl-4 border-l-2 border-slate-200 mt-2.5" : "mt-3"}>
-        <div className="bg-white rounded-xl border border-slate-200 p-4 hover:border-indigo-300 transition shadow-xs">
+      <div key={task.id} className={depth > 0 ? "ml-5 pl-4 border-l border-zinc-200 mt-2.5" : "mt-3"}>
+        <div
+          className={`bg-white rounded-xl border px-4 py-3.5 transition ${
+            task.is_lease_expired
+              ? "border-rose-300"
+              : "border-zinc-200 hover:border-zinc-300"
+          }`}
+        >
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
-            <div className="space-y-1.5 flex-1">
+            <div className="space-y-2 flex-1 min-w-0">
+              {/* Header row */}
               <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2 py-0.5 text-xs rounded-full border font-medium ${meta.color}`}>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] rounded-md border font-medium ${meta.color}`}
+                >
+                  <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
                   {meta.label}
                 </span>
                 {!task.is_leaf && (
-                  <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">
+                  <span className="px-2 py-0.5 text-[11px] rounded-md bg-zinc-100 border border-zinc-200 text-zinc-600 tabular-nums">
                     {t("tasks.parentBadge", { count: children.length })}
                   </span>
                 )}
                 {task.pending_human_publish && (
-                  <span className="px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 font-medium">
+                  <span className="px-2 py-0.5 text-[11px] rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-medium">
                     {t("tasks.pendingHumanPublish")}
                   </span>
                 )}
                 {task.is_lease_expired && (
-                  <span className="px-2 py-0.5 text-xs rounded-full bg-rose-100 text-rose-700 font-medium">
+                  <span className="px-2 py-0.5 text-[11px] rounded-md bg-rose-50 border border-rose-200 text-rose-700 font-medium">
                     {t("tasks.leaseExpired")}
                   </span>
                 )}
@@ -433,7 +470,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                     type="button"
                     onClick={() => toggleAuditExpand(task.id)}
                     title={isAuditExpanded ? t("auditor.collapseDetails") : t("auditor.expandDetails")}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border font-medium transition ${auditBadge.badgeClass}`}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-md border font-medium transition ${auditBadge.badgeClass}`}
                   >
                     {latestAudit.status === "passed" ? (
                       <CheckCircle2 className="w-3 h-3" />
@@ -446,7 +483,9 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                       {t("auditor.taskBadgeLabel")}: {auditBadge.label}
                     </span>
                     {latestAudit.score !== null && (
-                      <span className="font-mono">· {t("auditor.scoreLabel", { score: latestAudit.score })}</span>
+                      <span className="font-mono tabular-nums">
+                        · {t("auditor.scoreLabel", { score: latestAudit.score })}
+                      </span>
                     )}
                     {isAuditExpanded ? (
                       <ChevronUp className="w-3 h-3" />
@@ -455,61 +494,73 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                     )}
                   </button>
                 )}
-                <h3 className="font-bold text-slate-900 text-sm">{task.title}</h3>
+                <h3 className="font-semibold text-zinc-950 text-sm leading-snug">{task.title}</h3>
               </div>
 
+              {/* Goal alignment & description */}
               {task.goal_alignment && (
-                <div className="text-xs text-indigo-700 bg-indigo-50/70 inline-block px-2 py-0.5 rounded">
-                  {t("tasks.goalAlignmentPrefix")}
-                  {task.goal_alignment}
+                <div className="flex items-start gap-1.5 text-xs text-zinc-500">
+                  <Target className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+                  <span>
+                    <span className="font-medium text-zinc-700">{t("tasks.goalAlignmentPrefix")}</span>
+                    {task.goal_alignment}
+                  </span>
                 </div>
               )}
-              {task.description && <p className="text-xs text-slate-600">{task.description}</p>}
+              {task.description && <p className="text-xs text-zinc-600 leading-relaxed">{task.description}</p>}
 
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                {task.exclusive_scopes.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-slate-600 flex-wrap">
-                    <Lock className="w-3 h-3 text-amber-600" />
-                    {t("tasks.exclusiveScopesPrefix")}
-                    {task.exclusive_scopes.map((s) => (
-                      <code key={s} className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900">
-                        {s}
-                      </code>
-                    ))}
-                  </span>
-                )}
-                {task.depends_on_task_ids.length > 0 && (
-                  <span className="inline-flex items-center gap-1 text-slate-600 flex-wrap">
-                    <Link2 className="w-3 h-3 text-sky-600" />
-                    {t("tasks.dependsOnPrefix")}
-                    {task.depends_on_task_ids.map((did) => (
-                      <span key={did} className="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-800">
-                        {taskMap.get(did)?.title || did.slice(0, 6)}
-                      </span>
-                    ))}
-                  </span>
-                )}
-                {task.claimed_by_user_id && (
-                  <span className="text-indigo-700 font-medium">
-                    {t("tasks.currentAssignee", {
-                      name: memberMap.get(task.claimed_by_user_id) || t("common.member"),
-                    })}
-                  </span>
-                )}
-              </div>
+              {/* Structured metadata strip */}
+              {(task.exclusive_scopes.length > 0 ||
+                task.depends_on_task_ids.length > 0 ||
+                task.claimed_by_user_id) && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs">
+                  {task.exclusive_scopes.length > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-zinc-500 flex-wrap">
+                      <Lock className="w-3 h-3 text-zinc-400 shrink-0" />
+                      <span>{t("tasks.exclusiveScopesPrefix")}</span>
+                      {task.exclusive_scopes.map((s) => (
+                        <code key={s} className="scope-chip">
+                          {s}
+                        </code>
+                      ))}
+                    </span>
+                  )}
+                  {task.depends_on_task_ids.length > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-zinc-500 flex-wrap">
+                      <Link2 className="w-3 h-3 text-zinc-400 shrink-0" />
+                      <span>{t("tasks.dependsOnPrefix")}</span>
+                      {task.depends_on_task_ids.map((did) => (
+                        <span
+                          key={did}
+                          className="px-1.5 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-700 text-[11px]"
+                        >
+                          {taskMap.get(did)?.title || did.slice(0, 6)}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                  {task.claimed_by_user_id && (
+                    <span className="text-zinc-700 font-medium">
+                      {t("tasks.currentAssignee", {
+                        name: memberMap.get(task.claimed_by_user_id) || t("common.member"),
+                      })}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {task.acceptance_criteria.length > 0 && (
-                <div className="text-xs text-slate-500 pt-1">
+                <div className="text-[11px] text-zinc-500 pt-0.5 leading-relaxed">
                   {t("tasks.acceptanceSummary", { count: task.acceptance_criteria.length })}
                   {task.acceptance_criteria.map((c) => c.description).join(" · ")}
                 </div>
               )}
 
               {latestAudit && isAuditExpanded && (
-                <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                    <span className="font-semibold text-slate-700 flex items-center gap-1">
-                      <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
+                    <span className="font-semibold text-zinc-800 flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-zinc-700" />
                       {t("auditor.taskBadgeLabel")}
                     </span>
                     <span className="font-mono">
@@ -521,8 +572,8 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                       })}
                     </span>
                   </div>
-                  <p className="text-slate-700 leading-relaxed">
-                    <span className="font-semibold">{t("auditor.summaryLabel")}</span>
+                  <p className="text-zinc-700 leading-relaxed">
+                    <span className="font-semibold text-zinc-900">{t("auditor.summaryLabel")}</span>
                     {latestAudit.summary || t("auditor.noSummary")}
                   </p>
                   {latestAudit.warnings.length > 0 && (
@@ -539,12 +590,12 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                     </div>
                   )}
                   {latestAudit.suggestions.length > 0 && (
-                    <div className="rounded-lg bg-indigo-50/70 border border-indigo-200 p-2.5 space-y-1">
-                      <div className="font-semibold text-indigo-800 flex items-center gap-1">
-                        <Lightbulb className="w-3.5 h-3.5" />
+                    <div className="rounded-lg bg-white border border-zinc-200 p-2.5 space-y-1">
+                      <div className="font-semibold text-zinc-900 flex items-center gap-1">
+                        <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
                         {t("auditor.suggestionsTitle", { count: latestAudit.suggestions.length })}
                       </div>
-                      <ul className="list-disc pl-4 space-y-0.5 text-indigo-900">
+                      <ul className="list-disc pl-4 space-y-0.5 text-zinc-700">
                         {latestAudit.suggestions.map((s, idx) => (
                           <li key={idx}>{s}</li>
                         ))}
@@ -555,55 +606,64 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               )}
             </div>
 
-            {/* Action buttons */}
+            {/* Normalized Action Cluster */}
             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-              {canReadTask && (
+              {canReadTask && !auditorDisabled && (
                 <button
                   type="button"
                   onClick={() => void handleRunTaskAudit(task)}
-                  disabled={isAuditing || auditorDisabled}
-                  title={auditorDisabled ? t("auditor.taskAuditDisabledHint") : t("auditor.taskCheckBtn")}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-purple-200 bg-purple-50/70 text-purple-700 font-medium hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                  disabled={isAuditing}
+                  title={t("auditor.taskCheckBtn")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 bg-white text-zinc-700 font-medium hover:bg-zinc-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
                 >
                   {isAuditing ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 text-zinc-500" />
                   )}
                   {isAuditing ? t("auditor.taskCheckingBtn") : t("auditor.taskCheckBtn")}
                 </button>
               )}
               <button
                 onClick={() => setDiscussionTaskId(task.id)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 font-medium hover:bg-indigo-100 transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 bg-white text-zinc-700 font-medium hover:bg-zinc-50 transition"
                 title={t("tasks.discussionTooltip")}
               >
-                <MessageSquare className="w-3.5 h-3.5" />
+                <MessageSquare className="w-3.5 h-3.5 text-zinc-500" />
                 {t("tasks.discussion")}
               </button>
               {canManage && task.status !== "done" && (
                 <button
                   onClick={() => openCreateModal(task)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition"
                   title={t("tasks.splitSubtaskTooltip")}
                 >
-                  <Split className="w-3.5 h-3.5" />
+                  <Split className="w-3.5 h-3.5 text-zinc-500" />
                   {t("tasks.splitSubtask")}
                 </button>
               )}
               {canManage && task.status !== "done" && (
                 <button
                   onClick={() => openDepEditModal(task)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition"
                 >
-                  <GitBranch className="w-3.5 h-3.5" />
+                  <GitBranch className="w-3.5 h-3.5 text-zinc-500" />
                   {t("tasks.editDeps")}
+                </button>
+              )}
+              {task.status === "in_progress" && (canRelease || task.claimed_by_user_id) && (
+                <button
+                  onClick={() => handleReleaseLease(task)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 bg-amber-50/70 text-amber-800 hover:bg-amber-100 transition"
+                >
+                  <Unlock className="w-3.5 h-3.5" />
+                  {t("tasks.unlock")}
                 </button>
               )}
               {canPublish && task.status === "draft" && (
                 <button
                   onClick={() => handlePublish(task)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg bg-zinc-900 text-white font-medium hover:bg-zinc-800 transition"
                 >
                   <Play className="w-3.5 h-3.5" />
                   {task.pending_human_publish ? t("tasks.confirmHumanPublish") : t("tasks.publish")}
@@ -612,7 +672,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               {canClaim && task.is_leaf && (task.status === "ready" || task.status === "rejected") && (
                 <button
                   onClick={() => handleClaim(task)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-sky-600 text-white font-medium hover:bg-sky-700"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg bg-zinc-900 text-white font-medium hover:bg-zinc-800 transition"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   {t("tasks.claimLock")}
@@ -621,45 +681,37 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               {canSubmit && task.is_leaf && task.status === "in_progress" && (
                 <button
                   onClick={() => openSubmitModal(task)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700 transition"
                 >
                   <Send className="w-3.5 h-3.5" />
                   {t("tasks.submitWork")}
                 </button>
               )}
-              {task.status === "in_progress" && (canRelease || task.claimed_by_user_id) && (
-                <button
-                  onClick={() => handleReleaseLease(task)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 text-amber-800 hover:bg-amber-50"
-                >
-                  <Unlock className="w-3.5 h-3.5" />
-                  {t("tasks.unlock")}
-                </button>
-              )}
             </div>
           </div>
         </div>
-        {children.map((child) => renderTaskNode(child, depth + 1))}
+        {!skipChildren && children.map((child) => renderTaskNode(child, depth + 1))}
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      {/* Header Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">{t("tasks.headerTitle")}</h2>
-          <p className="text-xs text-slate-500 mt-0.5">{t("tasks.headerDesc")}</p>
+          <h2 className="text-sm font-semibold text-zinc-950">{t("tasks.headerTitle")}</h2>
+          <p className="text-xs text-zinc-500 mt-0.5">{t("tasks.headerDesc")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white p-0.5">
+          <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100/80 p-0.5">
             <button
               type="button"
               onClick={() => setViewMode("tree")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition ${
                 viewMode === "tree"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                  ? "bg-white text-zinc-950 shadow-xs"
+                  : "text-zinc-500 hover:text-zinc-900"
               }`}
             >
               <ListTree className="w-3.5 h-3.5" />
@@ -670,8 +722,8 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               onClick={() => setViewMode("dag")}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition ${
                 viewMode === "dag"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                  ? "bg-white text-zinc-950 shadow-xs"
+                  : "text-zinc-500 hover:text-zinc-900"
               }`}
             >
               <Network className="w-3.5 h-3.5" />
@@ -680,26 +732,66 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
           </div>
           <button
             onClick={handleRunGlobalConflictCheck}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition"
           >
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
             {t("tasks.conflictCheckBtn")}
           </button>
           {canDraft && (
             <button
               onClick={() => openCreateModal(null)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 transition"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
               {t("tasks.newTopTaskBtn")}
             </button>
           )}
         </div>
       </div>
 
+      {/* Status Filter Bar (Tree view) */}
+      {viewMode === "tree" && tasks.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 pb-1">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg border transition ${
+              statusFilter === "all"
+                ? "bg-zinc-900 text-white border-zinc-900 font-medium"
+                : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50"
+            }`}
+          >
+            <span>{t("tasks.filterAll")}</span>
+            <span className="font-mono text-[11px] opacity-75 tabular-nums">{statusCounts.all}</span>
+          </button>
+          {FILTER_STATUSES.map((st) => {
+            const count = statusCounts[st] || 0;
+            if (count === 0) return null;
+            const meta = getStatusMeta(st);
+            const active = statusFilter === st;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg border transition ${
+                  active
+                    ? "bg-zinc-900 text-white border-zinc-900 font-medium"
+                    : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50"
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${meta.dotColor}`} />
+                <span>{meta.label}</span>
+                <span className="font-mono text-[11px] opacity-75 tabular-nums">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {feedback && (
         <div
-          className={`rounded-xl px-4 py-3 text-sm border ${
+          className={`rounded-xl px-4 py-3 text-xs border ${
             feedback.type === "ok"
               ? "bg-emerald-50 border-emerald-200 text-emerald-800"
               : "bg-rose-50 border-rose-200 text-rose-700"
@@ -710,13 +802,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
       )}
 
       {conflictBanner.length > 0 && (
-        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 space-y-2">
-          <div className="text-sm font-bold text-rose-800 flex items-center gap-1.5">
+        <div className="rounded-xl bg-rose-50/70 border border-rose-200 border-l-4 border-l-rose-500 p-4 space-y-2">
+          <div className="text-xs font-semibold text-rose-800 flex items-center gap-1.5">
             <AlertTriangle className="w-4 h-4" />
             {t("tasks.conflictBannerTitle", { count: conflictBanner.length })}
           </div>
           {conflictBanner.map((c, idx) => (
-            <div key={idx} className="text-xs text-rose-900 bg-white/80 rounded-lg p-2.5 border border-rose-100">
+            <div key={idx} className="text-xs text-rose-900 bg-white rounded-lg p-2.5 border border-rose-200/80">
               {formatConflictMessage(c, taskMap)}
             </div>
           ))}
@@ -738,37 +830,43 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
           onOpenCreateSubtask={(tItem) => openCreateModal(tItem)}
         />
       ) : roots.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center text-sm text-slate-500">
+        <div className="bg-white rounded-xl border border-dashed border-zinc-300 p-12 text-center text-xs text-zinc-500">
           {t("tasks.emptyState")}
         </div>
-      ) : (
+      ) : statusFilter === "all" ? (
         <div>{roots.map((r) => renderTaskNode(r, 0))}</div>
+      ) : filteredFlatTasks.length === 0 ? (
+        <div className="bg-white rounded-xl border border-dashed border-zinc-300 p-10 text-center text-xs text-zinc-500">
+          {t("tasks.filterEmpty")}
+        </div>
+      ) : (
+        <div>{filteredFlatTasks.map((tItem) => renderTaskNode(tItem, 0, true))}</div>
       )}
 
       {/* Create / Subtask Modal */}
       {createModalParent !== null && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleCreateTask}
-            className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 space-y-4 my-8"
+            className="bg-white rounded-xl border border-zinc-200 shadow-2xl max-w-xl w-full p-6 space-y-4 my-8"
           >
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-sm font-semibold text-zinc-950">
               {createModalParent === "root"
                 ? t("tasks.createModalRootTitle")
                 : t("tasks.createModalSubtaskTitle", { title: createModalParent.title })}
             </h3>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldTitle")}</label>
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("tasks.fieldTitle")}</label>
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={t("tasks.fieldTitlePlaceholder")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">
                 {t("tasks.fieldGoalAlignment")}
               </label>
               <input
@@ -776,34 +874,34 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 value={goalAlignment}
                 onChange={(e) => setGoalAlignment(e.target.value)}
                 placeholder={t("tasks.fieldGoalAlignmentPlaceholder")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldDesc")}</label>
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("tasks.fieldDesc")}</label>
               <textarea
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldScopes")}</label>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("tasks.fieldScopes")}</label>
                 <input
                   value={scopesText}
                   onChange={(e) => setScopesText(e.target.value)}
                   placeholder={t("tasks.fieldScopesPlaceholder")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono text-zinc-950 focus:border-zinc-900 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldPriority")}</label>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("tasks.fieldPriority")}</label>
                 <select
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as "low" | "medium" | "high" | "urgent")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm bg-white text-zinc-950 focus:border-zinc-900 focus:outline-none"
                 >
                   <option value="low">{t("tasks.priorityLow")}</option>
                   <option value="medium">{t("tasks.priorityMedium")}</option>
@@ -813,31 +911,31 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldReadScopes")}</label>
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("tasks.fieldReadScopes")}</label>
               <input
                 value={readScopesText}
                 onChange={(e) => setReadScopesText(e.target.value)}
                 placeholder={t("tasks.fieldReadScopesPlaceholder")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldCriteria")}</label>
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("tasks.fieldCriteria")}</label>
               <textarea
                 rows={3}
                 value={criteriaText}
                 onChange={(e) => setCriteriaText(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             {tasks.length > 0 && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">{t("tasks.fieldDeps")}</label>
-                <div className="max-h-28 overflow-y-auto rounded-lg border border-slate-200 p-2 space-y-1 text-xs">
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("tasks.fieldDeps")}</label>
+                <div className="max-h-28 overflow-y-auto rounded-lg border border-zinc-200 p-2 space-y-1 text-xs">
                   {tasks
                     .filter((tItem) => createModalParent === "root" || tItem.id !== createModalParent.id)
                     .map((tItem) => (
-                      <label key={tItem.id} className="flex items-center gap-2 cursor-pointer">
+                      <label key={tItem.id} className="flex items-center gap-2 cursor-pointer text-zinc-700">
                         <input
                           type="checkbox"
                           checked={selectedDepIds.includes(tItem.id)}
@@ -846,6 +944,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                               e.target.checked ? [...prev, tItem.id] : prev.filter((id) => id !== tItem.id)
                             )
                           }
+                          className="accent-zinc-900"
                         />
                         <span>{tItem.title}</span>
                       </label>
@@ -858,13 +957,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               <button
                 type="button"
                 onClick={() => setCreateModalParent(null)}
-                className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600"
+                className="px-3.5 py-2 text-xs rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
               >
                 {t("common.cancel")}
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-sm rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
+                className="px-4 py-2 text-xs rounded-lg bg-zinc-900 text-white font-medium hover:bg-zinc-800"
               >
                 {t("tasks.createDraftBtn")}
               </button>
@@ -875,13 +974,16 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
 
       {/* Dependency Edit Modal */}
       {depEditTask && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-          <form onSubmit={handleSaveDeps} className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-base font-bold text-slate-900">
+        <div className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveDeps}
+            className="bg-white rounded-xl border border-zinc-200 shadow-2xl max-w-md w-full p-6 space-y-4"
+          >
+            <h3 className="text-sm font-semibold text-zinc-950">
               {t("tasks.depModalTitle", { title: depEditTask.title })}
             </h3>
-            <p className="text-xs text-slate-500">{t("tasks.depModalDesc")}</p>
-            <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 p-3 space-y-2 text-sm">
+            <p className="text-xs text-zinc-500">{t("tasks.depModalDesc")}</p>
+            <div className="max-h-56 overflow-y-auto rounded-lg border border-zinc-200 p-3 space-y-2 text-xs">
               {tasks
                 .filter((tItem) => tItem.id !== depEditTask.id)
                 .map((tItem) => (
@@ -894,8 +996,9 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                           e.target.checked ? [...prev, tItem.id] : prev.filter((id) => id !== tItem.id)
                         )
                       }
+                      className="accent-zinc-900"
                     />
-                    <span className="text-slate-800">{tItem.title}</span>
+                    <span className="text-zinc-800">{tItem.title}</span>
                   </label>
                 ))}
             </div>
@@ -903,13 +1006,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               <button
                 type="button"
                 onClick={() => setDepEditTask(null)}
-                className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600"
+                className="px-3.5 py-2 text-xs rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
               >
                 {t("common.cancel")}
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-sm rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
+                className="px-4 py-2 text-xs rounded-lg bg-zinc-900 text-white font-medium hover:bg-zinc-800"
               >
                 {t("tasks.depModalSave")}
               </button>
@@ -920,12 +1023,12 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
 
       {/* Submit Deliverable Modal */}
       {submitTask && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSubmitDeliverable}
-            className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 space-y-4 my-8"
+            className="bg-white rounded-xl border border-zinc-200 shadow-2xl max-w-xl w-full p-6 space-y-4 my-8"
           >
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-sm font-semibold text-zinc-950">
               {t("tasks.submitModalTitle", { title: submitTask.title })}
             </h3>
             <div className="text-xs bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-amber-900">
@@ -935,7 +1038,7 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               </span>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">
                 {t("tasks.submitSummaryLabel")}
               </label>
               <input
@@ -943,18 +1046,18 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 value={subSummary}
                 onChange={(e) => setSubSummary(e.target.value)}
                 placeholder={t("tasks.submitSummaryPlaceholder")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">
                 {t("tasks.submitChangedLabel")}
               </label>
               <input
                 value={subChangedScopes}
                 onChange={(e) => setSubChangedScopes(e.target.value)}
                 placeholder={t("tasks.submitChangedPlaceholder")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -962,17 +1065,17 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 value={subBranch}
                 onChange={(e) => setSubBranch(e.target.value)}
                 placeholder={t("tasks.submitBranchPlaceholder")}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
               <input
                 value={subPrUrl}
                 onChange={(e) => setSubPrUrl(e.target.value)}
                 placeholder={t("tasks.submitPrPlaceholder")}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-zinc-700 mb-1.5">
                 {t("tasks.submitMarkdownLabel")}
               </label>
               <textarea
@@ -980,20 +1083,20 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
                 value={subMarkdown}
                 onChange={(e) => setSubMarkdown(e.target.value)}
                 placeholder={t("tasks.submitMarkdownPlaceholder")}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-mono text-zinc-950 focus:border-zinc-900 focus:outline-none"
               />
             </div>
             <div>
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 cursor-pointer hover:underline">
-                <Upload className="w-4 h-4" />
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-800 cursor-pointer hover:underline">
+                <Upload className="w-3.5 h-3.5" />
                 <span>{t("tasks.submitUpload")}</span>
                 <input type="file" onChange={handleUploadAttachment} className="hidden" />
               </label>
               {subAttachments.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
                   {subAttachments.map((a, idx) => (
-                    <span key={idx} className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
-                      📎 {a.filename}
+                    <span key={idx} className="px-2 py-0.5 rounded bg-zinc-100 border border-zinc-200 text-zinc-700">
+                      {a.filename}
                     </span>
                   ))}
                 </div>
@@ -1003,13 +1106,13 @@ export default function TasksTab({ project, tasks, members, onRefresh, refreshTi
               <button
                 type="button"
                 onClick={() => setSubmitTask(null)}
-                className="px-3 py-1.5 text-sm rounded-lg border border-slate-300 text-slate-600"
+                className="px-3.5 py-2 text-xs rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
               >
                 {t("common.cancel")}
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-sm rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700"
+                className="px-4 py-2 text-xs rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700"
               >
                 {t("tasks.submitBtn")}
               </button>

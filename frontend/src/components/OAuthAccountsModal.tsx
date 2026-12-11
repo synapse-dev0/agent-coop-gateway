@@ -149,20 +149,20 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-zinc-950/50 backdrop-blur-xs flex items-start justify-center p-4 overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full my-8 overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/80 via-white to-sky-50/70">
+      <div className="bg-white rounded-xl shadow-2xl border border-zinc-200 max-w-2xl w-full my-8 overflow-hidden">
+        <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between gap-4 bg-zinc-50/70">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-              <Link2 className="w-5 h-5" />
+            <div className="h-9 w-9 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+              <Link2 className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-slate-900 truncate">{t("oauth.modalTitle")}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">{t("oauth.modalSubtitle")}</p>
+              <h2 className="text-base font-semibold text-zinc-950 truncate">{t("oauth.modalTitle")}</h2>
+              <p className="text-xs text-zinc-500 mt-0.5">{t("oauth.modalSubtitle")}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -170,7 +170,7 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
               type="button"
               onClick={loadAccounts}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 px-2.5 py-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 transition disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               {t("oauth.refreshBtn")}
@@ -179,9 +179,9 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
               type="button"
               onClick={onClose}
               aria-label={t("oauth.closeAria")}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition"
+              className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-950 hover:bg-zinc-200/60 transition"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -189,7 +189,7 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
         <div className="p-6 space-y-4">
           {feedback && (
             <div
-              className={`rounded-xl px-4 py-3 text-sm border ${
+              className={`rounded-xl px-4 py-3 text-xs border ${
                 feedback.type === "ok"
                   ? "bg-emerald-50 border-emerald-200 text-emerald-800"
                   : "bg-rose-50 border-rose-200 text-rose-700"
@@ -203,7 +203,7 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
             <div
               className={`rounded-xl px-4 py-3 text-xs border flex items-start gap-2.5 ${
                 hasPassword
-                  ? "bg-slate-50 border-slate-200 text-slate-600"
+                  ? "bg-zinc-50 border-zinc-200 text-zinc-600"
                   : "bg-amber-50 border-amber-200 text-amber-900"
               }`}
             >
@@ -217,8 +217,8 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
           )}
 
           {loading && !data ? (
-            <div className="py-10 flex items-center justify-center gap-2 text-sm text-slate-500">
-              <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+            <div className="py-10 flex items-center justify-center gap-2 text-xs text-zinc-500">
+              <Loader2 className="w-4 h-4 animate-spin text-zinc-900" />
               <span>{t("oauth.loadingAccounts")}</span>
             </div>
           ) : (
@@ -233,38 +233,38 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
                   prov.provider === "gitlab" ? (
                     <GitLabBrandIcon className="w-5 h-5 text-orange-600" />
                   ) : (
-                    <GitHubBrandIcon className="w-5 h-5 text-slate-900" />
+                    <GitHubBrandIcon className="w-5 h-5 text-zinc-900" />
                   );
 
                 return (
                   <div
                     key={prov.provider}
-                    className="rounded-xl border border-slate-200 bg-white p-4 space-y-3"
+                    className="rounded-xl border border-zinc-200 bg-white p-4 space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="h-10 w-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                        <div className="h-10 w-10 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center shrink-0">
                           {icon}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-sm text-slate-900">{providerLabel}</span>
+                            <span className="font-semibold text-sm text-zinc-950">{providerLabel}</span>
                             {account ? (
-                              <span className="px-2 py-0.5 text-xs rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+                              <span className="px-2 py-0.5 text-[11px] rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
                                 {t("oauth.statusLinked")}
                               </span>
                             ) : prov.configured ? (
-                              <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-medium">
+                              <span className="px-2 py-0.5 text-[11px] rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200 font-medium">
                                 {t("oauth.statusUnlinked")}
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-500 border border-slate-200 font-medium">
+                              <span className="px-2 py-0.5 text-[11px] rounded-md bg-zinc-100 text-zinc-500 border border-zinc-200 font-medium">
                                 {t("oauth.statusNotConfigured")}
                               </span>
                             )}
                           </div>
                           {!account && !prov.configured && (
-                            <p className="text-xs text-slate-500 mt-1">{t("oauth.unconfiguredCardHint")}</p>
+                            <p className="text-xs text-zinc-500 mt-1">{t("oauth.unconfiguredCardHint")}</p>
                           )}
                         </div>
                       </div>
@@ -275,7 +275,7 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
                           onClick={() => handleLink(prov.provider)}
                           disabled={!prov.configured || busy}
                           title={!prov.configured ? t("oauth.unconfiguredCardHint") : undefined}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           {linkingProvider === prov.provider
@@ -303,25 +303,25 @@ export default function OAuthAccountsModal({ open, onClose, onAccountsChanged }:
                     </div>
 
                     {account && (
-                      <div className="rounded-lg bg-slate-50 border border-slate-100 p-3 flex items-center gap-3">
+                      <div className="rounded-lg bg-zinc-50 border border-zinc-200/70 p-3 flex items-center gap-3">
                         {account.avatar_url ? (
                           <img
                             src={account.avatar_url}
                             alt={account.provider_username || providerLabel}
                             referrerPolicy="no-referrer"
-                            className="w-9 h-9 rounded-full border border-slate-200 object-cover shrink-0"
+                            className="w-9 h-9 rounded-full border border-zinc-200 object-cover shrink-0"
                           />
                         ) : (
-                          <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-semibold text-xs flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-zinc-200 text-zinc-800 font-semibold text-xs flex items-center justify-center shrink-0">
                             {(account.provider_username || providerLabel).slice(0, 2).toUpperCase()}
                           </div>
                         )}
                         <div className="min-w-0 flex-1 text-xs space-y-0.5">
-                          <div className="font-medium text-slate-800 truncate">
+                          <div className="font-medium text-zinc-900 truncate">
                             {account.provider_username ? `@${account.provider_username}` : t("oauth.noUsername")}
                             {account.provider_email ? ` · ${account.provider_email}` : ""}
                           </div>
-                          <div className="text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5">
+                          <div className="text-zinc-500 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums">
                             <span>{t("oauth.providerUserId", { id: account.provider_user_id })}</span>
                             <span>{t("oauth.linkedAt", { time: formatDateTime(account.created_at) })}</span>
                           </div>

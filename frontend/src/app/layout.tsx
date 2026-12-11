@@ -4,14 +4,14 @@ import "./globals.css";
 import { I18nProvider } from "@/lib/i18n";
 
 export const metadata: Metadata = {
-  title: "Agent Coop Gateway · 多人多 Agent 项目协作网关",
-  description: "每个人带着自己的 AI Agent，通过统一协议、清晰角色与防冲突领地规则协同达成项目总目标",
+  title: "Agent Coop · 团队与 AI 助手协同工作台",
+  description: "和队友带着各自常用的 AI 助手协同完成同一个项目，分工清晰不冲突，每一步都可核对确认",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+      <body className="min-h-screen bg-[#fafafa] text-zinc-950 antialiased selection:bg-zinc-900 selection:text-white">
         <I18nProvider>{children}</I18nProvider>
       </body>
     </html>

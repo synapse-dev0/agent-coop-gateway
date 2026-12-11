@@ -7,12 +7,15 @@ import {
   EyeOff,
   GitBranch,
   Layers,
+  LayoutGrid,
   Link2,
+  LocateFixed,
   Lock,
+  Maximize2,
   MessageSquare,
+  Minimize2,
   Play,
   RefreshCw,
-  RotateCcw,
   Route,
   Send,
   Split,
@@ -63,17 +66,17 @@ interface EdgePathResult {
   labelPoint: Point;
 }
 
-const NODE_W = 252;
-const NODE_H = 114;
-const COL_GAP = 108;
-const ROW_GAP = 36;
+const NODE_W = 296;
+const NODE_H = 122;
+const COL_GAP = 128;
+const ROW_GAP = 40;
 const PAD_X = 56;
 const PAD_Y = 56;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2.0;
 
 const PRIORITY_CLASSES: Record<string, string> = {
-  low: "bg-slate-100 text-slate-600 border-slate-200",
+  low: "bg-zinc-100 text-zinc-600 border-zinc-200",
   medium: "bg-sky-50 text-sky-700 border-sky-200",
   high: "bg-amber-50 text-amber-800 border-amber-200",
   urgent: "bg-rose-50 text-rose-700 border-rose-200",
@@ -83,17 +86,69 @@ const SVG_STATUS_STYLE: Record<
   TaskItem["status"],
   { accent: string; pillBg: string; pillBorder: string; pillText: string }
 > = {
-  draft: { accent: "#94a3b8", pillBg: "#f1f5f9", pillBorder: "#cbd5e1", pillText: "#475569" },
+  draft: { accent: "#a1a1aa", pillBg: "#f4f4f5", pillBorder: "#e4e4e7", pillText: "#52525b" },
   blocked: { accent: "#f59e0b", pillBg: "#fffbeb", pillBorder: "#fde68a", pillText: "#92400e" },
   ready: { accent: "#0ea5e9", pillBg: "#f0f9ff", pillBorder: "#bae6fd", pillText: "#0369a1" },
-  in_progress: { accent: "#6366f1", pillBg: "#eef2ff", pillBorder: "#c7d2fe", pillText: "#4338ca" },
-  in_review: { accent: "#a855f7", pillBg: "#faf5ff", pillBorder: "#e9d5ff", pillText: "#7e22ce" },
+  in_progress: { accent: "#3b82f6", pillBg: "#eff6ff", pillBorder: "#bfdbfe", pillText: "#1d4ed8" },
+  in_review: { accent: "#f59e0b", pillBg: "#fffbeb", pillBorder: "#fde68a", pillText: "#92400e" },
   done: { accent: "#10b981", pillBg: "#ecfdf5", pillBorder: "#a7f3d0", pillText: "#047857" },
   rejected: { accent: "#f43f5e", pillBg: "#fff1f2", pillBorder: "#fecdd3", pillText: "#be123c" },
 };
 
 function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
+}
+
+function getLayoutStorageKey(projectId: string): string {
+  return `acg_dag_layout_${projectId}`;
+}
+
+function loadSavedPositions(projectId: string): Record<string, Point> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(getLayoutStorageKey(projectId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object") return {};
+    const out: Record<string, Point> = {};
+    for (const [id, pt] of Object.entries(parsed as Record<string, unknown>)) {
+      if (
+        pt &&
+        typeof pt === "object" &&
+        typeof (pt as Point).x === "number" &&
+        typeof (pt as Point).y === "number" &&
+        Number.isFinite((pt as Point).x) &&
+        Number.isFinite((pt as Point).y)
+      ) {
+        out[id] = { x: (pt as Point).x, y: (pt as Point).y };
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function savePositions(projectId: string, positions: Record<string, Point>): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (Object.keys(positions).length === 0) {
+      window.localStorage.removeItem(getLayoutStorageKey(projectId));
+    } else {
+      window.localStorage.setItem(getLayoutStorageKey(projectId), JSON.stringify(positions));
+    }
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
+
+function clearSavedPositions(projectId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(getLayoutStorageKey(projectId));
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function charVisualUnits(ch: string): number {
@@ -122,7 +177,7 @@ function truncateUnits(text: string, maxUnits: number): string {
   return out;
 }
 
-function wrapTitleLines(title: string, maxUnitsPerLine = 26): [string, string | null] {
+function wrapTitleLines(title: string, maxUnitsPerLine = 32): [string, string | null] {
   let line1 = "";
   let units = 0;
   let splitIdx = title.length;
@@ -159,12 +214,12 @@ function buildEdgePath(
   tgt: PositionedNode
 ): EdgePathResult {
   if (edge.edge_type === "conflict") {
-    if (src.layer === tgt.layer) {
+    if (Math.abs(src.x - tgt.x) < NODE_W * 0.6) {
       const upper = src.y <= tgt.y ? src : tgt;
       const lower = src.y <= tgt.y ? tgt : src;
       const p0: Point = { x: upper.x + NODE_W - 2, y: upper.y + NODE_H * 0.65 };
       const p3: Point = { x: lower.x + NODE_W - 2, y: lower.y + NODE_H * 0.35 };
-      const arcOffset = Math.max(58, Math.abs(p3.y - p0.y) * 0.32);
+      const arcOffset = Math.max(64, Math.abs(p3.y - p0.y) * 0.32);
       const p1: Point = { x: p0.x + arcOffset, y: p0.y };
       const p2: Point = { x: p3.x + arcOffset, y: p3.y };
       return {
@@ -177,7 +232,7 @@ function buildEdgePath(
     const right = src.x <= tgt.x ? tgt : src;
     const p0: Point = { x: left.x + NODE_W * 0.65, y: left.y + 2 };
     const p3: Point = { x: right.x + NODE_W * 0.35, y: right.y + 2 };
-    const lift = Math.max(44, Math.abs(p3.x - p0.x) * 0.18);
+    const lift = Math.max(46, Math.abs(p3.x - p0.x) * 0.18);
     const p1: Point = { x: p0.x, y: Math.min(p0.y, p3.y) - lift };
     const p2: Point = { x: p3.x, y: Math.min(p0.y, p3.y) - lift };
     return {
@@ -186,10 +241,10 @@ function buildEdgePath(
     };
   }
 
-  if (edge.edge_type === "hierarchy" && src.x === tgt.x) {
+  if (edge.edge_type === "hierarchy" && Math.abs(src.x - tgt.x) < 40) {
     const p0: Point = { x: src.x, y: src.y + NODE_H * 0.55 };
     const p3: Point = { x: tgt.x - 6, y: tgt.y + NODE_H * 0.45 };
-    const arc = Math.max(42, Math.abs(p3.y - p0.y) * 0.25);
+    const arc = Math.max(46, Math.abs(p3.y - p0.y) * 0.24);
     const p1: Point = { x: p0.x - arc, y: p0.y };
     const p2: Point = { x: p3.x - arc, y: p3.y };
     return {
@@ -198,7 +253,7 @@ function buildEdgePath(
     };
   }
 
-  if (src.x >= tgt.x) {
+  if (src.x + NODE_W * 0.85 >= tgt.x) {
     // Back-edge or same-layer dependency fallback (cycle safety)
     const p0: Point = { x: src.x + NODE_W * 0.5, y: src.y };
     const p3: Point = { x: tgt.x + NODE_W * 0.5, y: tgt.y - 6 };
@@ -214,7 +269,7 @@ function buildEdgePath(
   // Standard left-to-right dependency or cross-column hierarchy Bezier curve
   const p0: Point = { x: src.x + NODE_W, y: src.y + NODE_H / 2 };
   const p3: Point = { x: tgt.x - 6, y: tgt.y + NODE_H / 2 };
-  const dx = Math.max(54, (p3.x - p0.x) * 0.48);
+  const dx = Math.max(58, (p3.x - p0.x) * 0.48);
   const p1: Point = { x: p0.x + dx, y: p0.y };
   const p2: Point = { x: p3.x - dx, y: p3.y };
   return {
@@ -257,25 +312,50 @@ export default function TaskDagCanvas({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  const [pointerActive, setPointerActive] = useState(false);
+  const [nodePositions, setNodePositions] = useState<Record<string, Point>>({});
+  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [isMaximized, setIsMaximized] = useState(false);
 
   const hasLoadedRef = useRef(false);
+  const hasAutoFitRef = useRef<string | null>(null);
+  const hasToggledMaximizeRef = useRef(false);
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const nodePositionsRef = useRef<Record<string, Point>>({});
   const dragStateRef = useRef<{
-    active: boolean;
+    mode: "none" | "pan" | "node";
+    nodeId: string | null;
     moved: boolean;
     startX: number;
     startY: number;
     originPanX: number;
     originPanY: number;
+    originNodeX: number;
+    originNodeY: number;
+    zoomAtStart: number;
   }>({
-    active: false,
+    mode: "none",
+    nodeId: null,
     moved: false,
     startX: 0,
     startY: 0,
     originPanX: 0,
     originPanY: 0,
+    originNodeX: 0,
+    originNodeY: 0,
+    zoomAtStart: 1,
   });
   const suppressClickRef = useRef(false);
+
+  useEffect(() => {
+    nodePositionsRef.current = nodePositions;
+  }, [nodePositions]);
+
+  useEffect(() => {
+    const saved = loadSavedPositions(project.id);
+    setNodePositions(saved);
+    nodePositionsRef.current = saved;
+  }, [project.id]);
 
   const fetchDag = useCallback(
     async (silent: boolean) => {
@@ -305,6 +385,7 @@ export default function TaskDagCanvas({
 
   useEffect(() => {
     hasLoadedRef.current = false;
+    hasAutoFitRef.current = null;
   }, [project.id]);
 
   // Load on mount and auto-refresh whenever tasks / refreshTick / includeDrafts changes
@@ -346,7 +427,7 @@ export default function TaskDagCanvas({
   const taskMap = useMemo(() => new Map(tasks.map((tItem) => [tItem.id, tItem])), [tasks]);
   const memberMap = useMemo(() => new Map(members.map((m) => [m.user_id, m.display_name])), [members]);
 
-  const positionedNodes = useMemo<PositionedNode[]>(() => {
+  const defaultPositionedNodes = useMemo<PositionedNode[]>(() => {
     if (!dag) return [];
     return dag.nodes.map((node) => ({
       ...node,
@@ -354,6 +435,25 @@ export default function TaskDagCanvas({
       y: PAD_Y + node.lane * (NODE_H + ROW_GAP),
     }));
   }, [dag]);
+
+  const positionedNodes = useMemo<PositionedNode[]>(() => {
+    return defaultPositionedNodes.map((node) => {
+      const custom = nodePositions[node.id];
+      return custom ? { ...node, x: custom.x, y: custom.y } : node;
+    });
+  }, [defaultPositionedNodes, nodePositions]);
+
+  const hasCustomLayout = useMemo(
+    () => positionedNodes.some((n) => Boolean(nodePositions[n.id])),
+    [positionedNodes, nodePositions]
+  );
+
+  const orderedRenderNodes = useMemo<PositionedNode[]>(() => {
+    if (!draggingNodeId) return positionedNodes;
+    const dragged = positionedNodes.find((n) => n.id === draggingNodeId);
+    if (!dragged) return positionedNodes;
+    return [...positionedNodes.filter((n) => n.id !== draggingNodeId), dragged];
+  }, [positionedNodes, draggingNodeId]);
 
   const nodeMap = useMemo(
     () => new Map(positionedNodes.map((n) => [n.id, n])),
@@ -381,20 +481,119 @@ export default function TaskDagCanvas({
     return [...filtered].sort((a, b) => order[a.edge_type] - order[b.edge_type]);
   }, [dag, showHierarchy]);
 
+  const connectedToSelectedSet = useMemo(() => {
+    if (!selectedNodeId) return null;
+    const connected = new Set<string>([selectedNodeId]);
+    for (const edge of visibleEdges) {
+      if (edge.source === selectedNodeId) connected.add(edge.target);
+      if (edge.target === selectedNodeId) connected.add(edge.source);
+    }
+    return connected;
+  }, [selectedNodeId, visibleEdges]);
+
   const { canvasWidth, canvasHeight, layerColumns } = useMemo(() => {
     if (positionedNodes.length === 0) {
-      return { canvasWidth: 900, canvasHeight: 480, layerColumns: [] as { layer: number; x: number }[] };
+      return { canvasWidth: 960, canvasHeight: 500, layerColumns: [] as { layer: number; x: number }[] };
     }
     const maxLayer = Math.max(dag?.summary.max_layer ?? 0, ...positionedNodes.map((n) => n.layer));
     const maxLane = Math.max(0, ...positionedNodes.map((n) => n.lane));
-    const width = Math.max(880, PAD_X * 2 + (maxLayer + 1) * NODE_W + maxLayer * COL_GAP);
-    const height = Math.max(480, PAD_Y * 2 + (maxLane + 1) * NODE_H + maxLane * ROW_GAP);
+    const width = Math.max(960, PAD_X * 2 + (maxLayer + 1) * NODE_W + maxLayer * COL_GAP);
+    const height = Math.max(500, PAD_Y * 2 + (maxLane + 1) * NODE_H + maxLane * ROW_GAP);
     const cols = Array.from({ length: maxLayer + 1 }, (_, layer) => ({
       layer,
       x: PAD_X + layer * (NODE_W + COL_GAP),
     }));
     return { canvasWidth: width, canvasHeight: height, layerColumns: cols };
   }, [positionedNodes, dag]);
+
+  const fitViewToCanvas = useCallback(
+    (overrideNodes?: PositionedNode[]) => {
+      const nodesToFit = overrideNodes ?? positionedNodes;
+      const el = viewportRef.current;
+      if (!el || nodesToFit.length === 0) {
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+        return;
+      }
+
+      const vw = el.clientWidth || 860;
+      const vh = el.clientHeight || 580;
+
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const node of nodesToFit) {
+        if (node.x < minX) minX = node.x;
+        if (node.y < minY) minY = node.y;
+        if (node.x + NODE_W > maxX) maxX = node.x + NODE_W;
+        if (node.y + NODE_H > maxY) maxY = node.y + NODE_H;
+      }
+
+      const contentW = Math.max(NODE_W, maxX - minX + PAD_X);
+      const contentH = Math.max(NODE_H, maxY - minY + PAD_Y);
+      const nextZoom = clamp(
+        Number(Math.min((vw - 48) / contentW, (vh - 48) / contentH, 1).toFixed(2)),
+        0.55,
+        1.0
+      );
+
+      const centerX = (minX + maxX) / 2;
+      const centerY = (minY + maxY) / 2;
+
+      setZoom(nextZoom);
+      setPan({
+        x: vw / 2 - centerX * nextZoom,
+        y: vh / 2 - centerY * nextZoom,
+      });
+    },
+    [positionedNodes]
+  );
+
+  const handleAutoArrange = useCallback(() => {
+    setNodePositions({});
+    nodePositionsRef.current = {};
+    clearSavedPositions(project.id);
+    fitViewToCanvas(defaultPositionedNodes);
+  }, [project.id, fitViewToCanvas, defaultPositionedNodes]);
+
+  // Auto-fit once per project initial load so SSE refreshes never reset user pan/zoom
+  useEffect(() => {
+    if (loading || positionedNodes.length === 0) return;
+    if (hasAutoFitRef.current === project.id) return;
+    hasAutoFitRef.current = project.id;
+    const frame = window.requestAnimationFrame(() => {
+      fitViewToCanvas();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [loading, positionedNodes.length, project.id, fitViewToCanvas]);
+
+  // Lock body scroll & listen for Escape when maximized
+  useEffect(() => {
+    if (!isMaximized) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        hasToggledMaximizeRef.current = true;
+        setIsMaximized(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isMaximized]);
+
+  // Re-fit graph smoothly after maximize / restore size change
+  useEffect(() => {
+    if (!hasToggledMaximizeRef.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      fitViewToCanvas();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isMaximized, fitViewToCanvas]);
 
   const selectedConflictEdges = useMemo(() => {
     if (!selectedNode || !dag) return [];
@@ -432,48 +631,105 @@ export default function TaskDagCanvas({
     });
   }
 
-  function handleResetView() {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  }
-
   function handleMouseDown(e: React.MouseEvent<HTMLDivElement>) {
     if (e.button !== 0) return;
     dragStateRef.current = {
-      active: true,
+      mode: "pan",
+      nodeId: null,
       moved: false,
       startX: e.clientX,
       startY: e.clientY,
       originPanX: pan.x,
       originPanY: pan.y,
+      originNodeX: 0,
+      originNodeY: 0,
+      zoomAtStart: zoom,
     };
+    setPointerActive(true);
     setIsDragging(true);
   }
 
+  function handleNodeMouseDown(e: React.MouseEvent<SVGGElement>, node: PositionedNode) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    dragStateRef.current = {
+      mode: "node",
+      nodeId: node.id,
+      moved: false,
+      startX: e.clientX,
+      startY: e.clientY,
+      originPanX: pan.x,
+      originPanY: pan.y,
+      originNodeX: node.x,
+      originNodeY: node.y,
+      zoomAtStart: zoom || 1,
+    };
+    setPointerActive(true);
+  }
+
   function handleMouseMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (!dragStateRef.current.active) return;
-    const dx = e.clientX - dragStateRef.current.startX;
-    const dy = e.clientY - dragStateRef.current.startY;
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-      dragStateRef.current.moved = true;
+    const state = dragStateRef.current;
+    if (state.mode === "none") return;
+
+    const dx = e.clientX - state.startX;
+    const dy = e.clientY - state.startY;
+    if (!state.moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+      state.moved = true;
     }
+
+    if (state.mode === "node" && state.nodeId) {
+      if (!state.moved) return;
+      const nodeId = state.nodeId;
+      setDraggingNodeId((prev) => (prev === nodeId ? prev : nodeId));
+      const scale = state.zoomAtStart || 1;
+      const nextPoint = {
+        x: Math.round(state.originNodeX + dx / scale),
+        y: Math.round(state.originNodeY + dy / scale),
+      };
+      const nextPositions = {
+        ...nodePositionsRef.current,
+        [nodeId]: nextPoint,
+      };
+      nodePositionsRef.current = nextPositions;
+      setNodePositions(nextPositions);
+      return;
+    }
+
     setPan({
-      x: dragStateRef.current.originPanX + dx,
-      y: dragStateRef.current.originPanY + dy,
+      x: state.originPanX + dx,
+      y: state.originPanY + dy,
     });
   }
 
-  function handleMouseUp() {
-    if (!dragStateRef.current.active) return;
-    if (dragStateRef.current.moved) {
+  const handleMouseUp = useCallback(() => {
+    const state = dragStateRef.current;
+    if (state.mode === "none") return;
+    if (state.moved) {
+      if (state.mode === "node") {
+        savePositions(project.id, nodePositionsRef.current);
+      }
       suppressClickRef.current = true;
       window.setTimeout(() => {
         suppressClickRef.current = false;
       }, 0);
     }
-    dragStateRef.current.active = false;
+    dragStateRef.current.mode = "none";
+    dragStateRef.current.nodeId = null;
+    setPointerActive(false);
     setIsDragging(false);
-  }
+    setDraggingNodeId(null);
+  }, [project.id]);
+
+  useEffect(() => {
+    if (!pointerActive) return;
+    function onWindowMouseUp() {
+      handleMouseUp();
+    }
+    window.addEventListener("mouseup", onWindowMouseUp);
+    return () => {
+      window.removeEventListener("mouseup", onWindowMouseUp);
+    };
+  }, [pointerActive, handleMouseUp]);
 
   const selectedFullTask = selectedNode ? taskMap.get(selectedNode.id) ?? null : null;
   const selectedStatusMeta = selectedNode ? getStatusMeta(selectedNode.status) : null;
@@ -487,30 +743,36 @@ export default function TaskDagCanvas({
   const criticalPillW = locale === "en" ? 54 : 52;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+    <div
+      className={
+        isMaximized
+          ? "fixed inset-0 z-40 bg-white flex flex-col overflow-hidden"
+          : "bg-white rounded-xl border border-zinc-200 overflow-hidden"
+      }
+    >
       {/* Toolbar */}
-      <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 space-y-2.5">
+      <div className="px-4 py-3 border-b border-zinc-200 bg-zinc-50/70 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Zoom & Pan Controls */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
+            <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-white p-0.5">
               <button
                 type="button"
                 onClick={() => handleZoomBy(-0.15)}
                 disabled={zoom <= MIN_ZOOM}
-                className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 transition"
+                className="p-1.5 rounded-md text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-40 transition"
                 title={t("dag.zoomOutTooltip")}
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
-              <span className="px-2 text-xs font-mono font-medium text-slate-700 min-w-[3.25rem] text-center">
+              <span className="px-2 text-xs font-mono font-medium text-zinc-700 min-w-[3.25rem] text-center tabular-nums">
                 {Math.round(zoom * 100)}%
               </span>
               <button
                 type="button"
                 onClick={() => handleZoomBy(0.15)}
                 disabled={zoom >= MAX_ZOOM}
-                className="p-1.5 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 transition"
+                className="p-1.5 rounded-md text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-40 transition"
                 title={t("dag.zoomInTooltip")}
               >
                 <ZoomIn className="w-3.5 h-3.5" />
@@ -519,19 +781,33 @@ export default function TaskDagCanvas({
 
             <button
               type="button"
-              onClick={handleResetView}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition"
-              title={t("dag.resetViewTooltip")}
+              onClick={() => fitViewToCanvas()}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 transition"
+              title={t("dag.fitViewTooltip")}
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              {t("dag.resetView")}
+              <LocateFixed className="w-3.5 h-3.5" />
+              {t("dag.fitView")}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleAutoArrange}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition ${
+                hasCustomLayout
+                  ? "bg-zinc-900 text-white border-zinc-900 hover:bg-zinc-800"
+                  : "bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-100"
+              }`}
+              title={t("dag.autoArrangeTooltip")}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              {t("dag.autoArrange")}
             </button>
 
             <button
               type="button"
               onClick={() => void fetchDag(true)}
               disabled={refreshing || loading}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50 transition"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 transition"
               title={t("dag.refreshTooltip")}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
@@ -546,8 +822,8 @@ export default function TaskDagCanvas({
               onClick={() => setIncludeDrafts((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition ${
                 includeDrafts
-                  ? "bg-slate-900 text-white border-slate-900"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                  ? "bg-zinc-900 text-white border-zinc-900"
+                  : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100"
               }`}
             >
               {includeDrafts ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -559,8 +835,8 @@ export default function TaskDagCanvas({
               onClick={() => setShowHierarchy((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition ${
                 showHierarchy
-                  ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                  ? "bg-zinc-200/80 text-zinc-900 border-zinc-300"
+                  : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100"
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -572,25 +848,43 @@ export default function TaskDagCanvas({
               onClick={() => setHighlightCriticalPath((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition ${
                 highlightCriticalPath
-                  ? "bg-amber-500 text-white border-amber-500 shadow-xs"
-                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                  ? "bg-amber-500 text-white border-amber-500"
+                  : "bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100"
               }`}
             >
               <Route className="w-3.5 h-3.5" />
               {t("dag.criticalPathBtn")}
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                hasToggledMaximizeRef.current = true;
+                setIsMaximized((v) => !v);
+              }}
+              aria-pressed={isMaximized}
+              title={isMaximized ? t("dag.exitMaximizeTooltip") : t("dag.maximizeTooltip")}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition ${
+                isMaximized
+                  ? "bg-zinc-900 text-white border-zinc-900 hover:bg-zinc-800"
+                  : "bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-100"
+              }`}
+            >
+              {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {isMaximized ? t("dag.exitMaximize") : t("dag.maximize")}
+            </button>
           </div>
         </div>
 
         {/* Legend & Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70 text-[11px] text-slate-600">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200/70 text-[11px] text-zinc-600">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block w-5 h-0.5 bg-emerald-500 rounded" />
               <span>{t("dag.legendSatisfied")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block w-5 h-0.5 bg-indigo-500 rounded" />
+              <span className="inline-block w-5 h-0.5 bg-zinc-500 rounded" />
               <span>{t("dag.legendPending")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -598,7 +892,7 @@ export default function TaskDagCanvas({
               <span className="text-rose-700 font-medium">{t("dag.legendConflict")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block w-5 border-t-2 border-dashed border-slate-400" />
+              <span className="inline-block w-5 border-t border-dashed border-zinc-400" />
               <span>{t("dag.legendHierarchy")}</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -609,17 +903,17 @@ export default function TaskDagCanvas({
 
           {dag && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-medium">
+              <span className="px-2 py-0.5 rounded-md bg-white border border-zinc-200 text-zinc-700 font-medium tabular-nums">
                 {t("dag.summaryNodes", {
                   total: dag.summary.total_nodes,
                   leaf: dag.summary.leaf_nodes,
                 })}
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-medium">
+              <span className="px-2 py-0.5 rounded-md bg-white border border-zinc-200 text-zinc-700 font-medium tabular-nums">
                 {t("dag.summaryDeps", { count: dag.summary.dependency_edges })}
               </span>
               <span
-                className={`px-2 py-0.5 rounded-full border font-medium ${
+                className={`px-2 py-0.5 rounded-md border font-medium tabular-nums ${
                   dag.summary.conflict_edges > 0
                     ? "bg-rose-50 border-rose-200 text-rose-700"
                     : "bg-emerald-50 border-emerald-200 text-emerald-700"
@@ -628,7 +922,7 @@ export default function TaskDagCanvas({
                 {t("dag.summaryConflicts", { count: dag.summary.conflict_edges })}
               </span>
               {dag.summary.has_cycle && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white font-medium">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-600 text-white font-medium">
                   <AlertTriangle className="w-3 h-3" />
                   {t("dag.cycleDetected")}
                 </span>
@@ -652,7 +946,13 @@ export default function TaskDagCanvas({
       )}
 
       {/* Main Split Body: SVG Canvas + Inline Right Inspector */}
-      <div className="flex flex-col lg:flex-row min-h-[540px]">
+      <div
+        className={
+          isMaximized
+            ? "flex flex-col lg:flex-row flex-1 min-h-0"
+            : "flex flex-col lg:flex-row min-h-[560px]"
+        }
+      >
         {/* Interactive Canvas Viewport */}
         <div
           ref={viewportRef}
@@ -665,18 +965,18 @@ export default function TaskDagCanvas({
               setSelectedNodeId(null);
             }
           }}
-          className={`relative flex-1 min-h-[520px] lg:h-[620px] overflow-hidden select-none bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:20px_20px] bg-slate-50/70 ${
-            isDragging ? "cursor-grabbing" : "cursor-grab"
-          }`}
+          className={`relative flex-1 overflow-hidden select-none bg-engineering-grid ${
+            isMaximized ? "min-h-0 h-full" : "min-h-[540px] lg:h-[640px]"
+          } ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
         >
           {loading && !dag ? (
-            <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-500">
+            <div className="absolute inset-0 flex items-center justify-center text-xs text-zinc-500">
               {t("dag.loading")}
             </div>
           ) : positionedNodes.length === 0 ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
-              <p className="text-sm font-medium text-slate-700">{t("dag.emptyTitle")}</p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-sm font-medium text-zinc-800">{t("dag.emptyTitle")}</p>
+              <p className="text-xs text-zinc-500 mt-1">
                 {includeDrafts ? t("dag.emptyWithDrafts") : t("dag.emptyNoDrafts")}
               </p>
             </div>
@@ -703,7 +1003,18 @@ export default function TaskDagCanvas({
                   markerHeight="6"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#6366f1" />
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#71717a" />
+                </marker>
+                <marker
+                  id="arrow-dep-selected"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#18181b" />
                 </marker>
                 <marker
                   id="arrow-dep-critical"
@@ -721,12 +1032,15 @@ export default function TaskDagCanvas({
                   viewBox="0 0 10 10"
                   refX="8"
                   refY="5"
-                  markerWidth="5.5"
-                  markerHeight="5.5"
+                  markerWidth="5"
+                  markerHeight="5"
                   orient="auto-start-reverse"
                 >
-                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d4d4d8" />
                 </marker>
+                <filter id="dag-node-drag-shadow" x="-10%" y="-10%" width="120%" height="130%">
+                  <feDropShadow dx="0" dy="8" stdDeviation="8" floodColor="#09090b" floodOpacity="0.16" />
+                </filter>
               </defs>
 
               <g transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}>
@@ -734,25 +1048,25 @@ export default function TaskDagCanvas({
                 {layerColumns.map((col) => (
                   <g key={`layer-col-${col.layer}`}>
                     <rect
-                      x={col.x - 14}
+                      x={col.x - 16}
                       y={14}
-                      width={NODE_W + 28}
+                      width={NODE_W + 32}
                       height={canvasHeight - 28}
-                      rx={14}
-                      fill="#ffffff"
-                      fillOpacity={0.45}
-                      stroke="#e2e8f0"
+                      rx={12}
+                      fill="#f4f4f5"
+                      fillOpacity={hasCustomLayout ? 0.28 : 0.55}
+                      stroke="#e4e4e7"
                       strokeDasharray="4 4"
                     />
                     <text
                       x={col.x + NODE_W / 2}
                       y={34}
                       textAnchor="middle"
-                      fontSize={11}
+                      fontSize={10.5}
                       fontWeight={600}
-                      fill="#64748b"
+                      fill="#71717a"
                     >
-                      {t("dag.layerHeader", { layer: col.layer })}
+                      {t("dag.layerHeader", { layer: col.layer + 1 })}
                     </text>
                   </g>
                 ))}
@@ -772,27 +1086,30 @@ export default function TaskDagCanvas({
                     criticalPathSet.has(edge.source) &&
                     criticalPathSet.has(edge.target);
 
-                  let stroke = "#6366f1";
-                  let strokeWidth = isTouchesSelected ? 2.6 : 1.9;
+                  let stroke = "#71717a";
+                  let strokeWidth = isTouchesSelected ? 2.4 : 1.75;
                   let dashArray: string | undefined;
                   let markerEnd: string | undefined;
 
                   if (edge.edge_type === "dependency") {
                     if (highlightCriticalPath && isCriticalEdge) {
                       stroke = "#f59e0b";
-                      strokeWidth = 2.8;
+                      strokeWidth = 2.6;
                       markerEnd = "url(#arrow-dep-critical)";
                     } else if (edge.is_satisfied) {
                       stroke = "#10b981";
                       markerEnd = "url(#arrow-dep-ok)";
+                    } else if (isTouchesSelected) {
+                      stroke = "#18181b";
+                      markerEnd = "url(#arrow-dep-selected)";
                     } else {
-                      stroke = "#6366f1";
+                      stroke = "#71717a";
                       markerEnd = "url(#arrow-dep-pending)";
                     }
                   } else if (edge.edge_type === "hierarchy") {
-                    stroke = "#94a3b8";
-                    strokeWidth = isTouchesSelected ? 1.8 : 1.3;
-                    dashArray = "5 5";
+                    stroke = isTouchesSelected ? "#a1a1aa" : "#d4d4d8";
+                    strokeWidth = isTouchesSelected ? 1.6 : 1.1;
+                    dashArray = "4 4";
                     markerEnd = "url(#arrow-hierarchy)";
                   } else if (edge.edge_type === "conflict") {
                     stroke = "#e11d48";
@@ -800,20 +1117,24 @@ export default function TaskDagCanvas({
                     dashArray = "6 4";
                   }
 
-                  const dimmed =
+                  const dimmedByCritical =
                     highlightCriticalPath &&
                     edge.edge_type !== "conflict" &&
                     !isCriticalEdge &&
                     !isTouchesSelected;
+                  const dimmedBySelection =
+                    selectedNodeId !== null && !isTouchesSelected && edge.edge_type !== "conflict";
+
+                  const edgeOpacity = dimmedByCritical || dimmedBySelection ? 0.24 : 1;
 
                   const conflictLabel =
                     edge.edge_type === "conflict"
-                      ? truncateUnits(edge.label || t("dag.conflictDefaultLabel"), 24)
+                      ? truncateUnits(edge.label || t("dag.conflictDefaultLabel"), 26)
                       : "";
-                  const pillWidth = Math.max(76, Math.min(200, conflictLabel.length * 7.5 + 18));
+                  const pillWidth = Math.max(82, Math.min(220, conflictLabel.length * 7.5 + 20));
 
                   return (
-                    <g key={edge.id} opacity={dimmed ? 0.25 : 1}>
+                    <g key={edge.id} opacity={edgeOpacity}>
                       <path
                         d={d}
                         fill="none"
@@ -835,7 +1156,7 @@ export default function TaskDagCanvas({
                             y={-11}
                             width={pillWidth}
                             height={22}
-                            rx={11}
+                            rx={6}
                             fill="#fff1f2"
                             stroke="#fda4af"
                             strokeWidth={1.2}
@@ -857,58 +1178,64 @@ export default function TaskDagCanvas({
                 })}
 
                 {/* Task Nodes */}
-                {positionedNodes.map((node) => {
+                {orderedRenderNodes.map((node) => {
                   const statusMeta = getStatusMeta(node.status);
                   const style = SVG_STATUS_STYLE[node.status] || SVG_STATUS_STYLE.draft;
                   const isSelected = selectedNodeId === node.id;
+                  const isDraggingThis = draggingNodeId === node.id;
                   const isCritical = highlightCriticalPath && node.is_critical_path;
-                  const dimmed = highlightCriticalPath && !node.is_critical_path && !isSelected;
+                  const dimmedByCritical = highlightCriticalPath && !node.is_critical_path && !isSelected;
+                  const dimmedBySelection =
+                    connectedToSelectedSet !== null && !connectedToSelectedSet.has(node.id);
+                  const nodeOpacity = dimmedByCritical || dimmedBySelection ? 0.3 : 1;
 
-                  const statusPillW = Math.max(58, Math.round(measureUnits(statusMeta.label) * 6.5 + 18));
+                  const statusPillW = Math.max(60, Math.round(measureUnits(statusMeta.label) * 6.5 + 18));
                   const parentPillX = 14 + statusPillW + 6;
 
-                  const [titleLine1, titleLine2] = wrapTitleLines(node.title, 25);
+                  const [titleLine1, titleLine2] = wrapTitleLines(node.title, 32);
                   const scopePreview =
                     node.exclusive_scopes.length > 0
-                      ? truncateUnits(node.exclusive_scopes.join(", "), 24)
+                      ? truncateUnits(node.exclusive_scopes.join(", "), 30)
                       : t("dag.unrestrictedScope");
                   const assigneeName =
                     node.claimed_by_user_name ||
                     (node.claimed_by_user_id ? memberMap.get(node.claimed_by_user_id) : null) ||
                     null;
 
-                  const borderColor = isSelected
-                    ? "#4f46e5"
+                  const borderColor = isSelected || isDraggingThis
+                    ? "#18181b"
                     : node.in_conflict
                       ? "#f43f5e"
                       : isCritical
                         ? "#f59e0b"
-                        : "#cbd5e1";
-                  const borderWidth = isSelected || isCritical || node.in_conflict ? 2 : 1.2;
+                        : "#e4e4e7";
+                  const borderWidth = isSelected || isDraggingThis || isCritical || node.in_conflict ? 1.8 : 1.1;
 
                   return (
                     <g
                       key={node.id}
                       transform={`translate(${node.x}, ${node.y})`}
-                      opacity={dimmed ? 0.38 : 1}
-                      style={{ cursor: "pointer" }}
+                      opacity={nodeOpacity}
+                      filter={isDraggingThis ? "url(#dag-node-drag-shadow)" : undefined}
+                      style={{ cursor: isDraggingThis ? "grabbing" : "grab" }}
+                      onMouseDown={(e) => handleNodeMouseDown(e, node)}
                       onClick={(e) => {
                         e.stopPropagation();
                         if (suppressClickRef.current) return;
                         setSelectedNodeId(node.id);
                       }}
                     >
-                      {/* Shadow layer for selected / critical nodes */}
+                      {/* Focus ring for selected / critical nodes */}
                       {(isSelected || isCritical) && (
                         <rect
                           x={-3}
                           y={-3}
                           width={NODE_W + 6}
                           height={NODE_H + 6}
-                          rx={15}
+                          rx={13}
                           fill="none"
-                          stroke={isSelected ? "#6366f1" : "#f59e0b"}
-                          strokeOpacity={0.25}
+                          stroke={isSelected ? "#18181b" : "#f59e0b"}
+                          strokeOpacity={0.22}
                           strokeWidth={4}
                         />
                       )}
@@ -919,29 +1246,29 @@ export default function TaskDagCanvas({
                         y={0}
                         width={NODE_W}
                         height={NODE_H}
-                        rx={12}
+                        rx={10}
                         fill="#ffffff"
                         stroke={borderColor}
                         strokeWidth={borderWidth}
                       />
 
                       {/* Left Status Accent Strip */}
-                      <rect x={0} y={0} width={6} height={NODE_H} rx={3} fill={style.accent} />
+                      <rect x={0} y={0} width={4} height={NODE_H} rx={2} fill={style.accent} />
 
                       {/* Status Badge */}
                       <rect
                         x={14}
-                        y={11}
+                        y={12}
                         width={statusPillW}
                         height={20}
-                        rx={10}
+                        rx={5}
                         fill={style.pillBg}
                         stroke={style.pillBorder}
                         strokeWidth={1}
                       />
                       <text
                         x={14 + statusPillW / 2}
-                        y={24.5}
+                        y={25.5}
                         textAnchor="middle"
                         fontSize={10.5}
                         fontWeight={600}
@@ -952,13 +1279,13 @@ export default function TaskDagCanvas({
 
                       {/* Parent / Conflict / Critical Badges */}
                       {!node.is_leaf && (
-                        <g transform={`translate(${parentPillX}, 11)`}>
+                        <g transform={`translate(${parentPillX}, 12)`}>
                           <rect
                             width={parentPillW}
                             height={20}
-                            rx={10}
-                            fill="#f1f5f9"
-                            stroke="#e2e8f0"
+                            rx={5}
+                            fill="#f4f4f5"
+                            stroke="#e4e4e7"
                             strokeWidth={1}
                           />
                           <text
@@ -967,7 +1294,7 @@ export default function TaskDagCanvas({
                             textAnchor="middle"
                             fontSize={10}
                             fontWeight={600}
-                            fill="#475569"
+                            fill="#52525b"
                           >
                             {parentBadgeLabel}
                           </text>
@@ -975,11 +1302,11 @@ export default function TaskDagCanvas({
                       )}
 
                       {node.in_conflict && (
-                        <g transform={`translate(${NODE_W - conflictPillW - 12}, 11)`}>
+                        <g transform={`translate(${NODE_W - conflictPillW - 12}, 12)`}>
                           <rect
                             width={conflictPillW}
                             height={20}
-                            rx={10}
+                            rx={5}
                             fill="#fff1f2"
                             stroke="#fda4af"
                             strokeWidth={1}
@@ -998,11 +1325,11 @@ export default function TaskDagCanvas({
                       )}
 
                       {!node.in_conflict && isCritical && (
-                        <g transform={`translate(${NODE_W - criticalPillW - 12}, 11)`}>
+                        <g transform={`translate(${NODE_W - criticalPillW - 12}, 12)`}>
                           <rect
                             width={criticalPillW}
                             height={20}
-                            rx={10}
+                            rx={5}
                             fill="#fffbeb"
                             stroke="#fcd34d"
                             strokeWidth={1}
@@ -1021,36 +1348,43 @@ export default function TaskDagCanvas({
                       )}
 
                       {/* Title Lines */}
-                      <text x={14} y={50} fontSize={12.5} fontWeight={700} fill="#0f172a">
+                      <text x={14} y={53} fontSize={12.5} fontWeight={600} fill="#09090b">
                         {titleLine1}
                       </text>
                       {titleLine2 && (
-                        <text x={14} y={67} fontSize={12.5} fontWeight={700} fill="#0f172a">
+                        <text x={14} y={70} fontSize={12.5} fontWeight={600} fill="#09090b">
                           {titleLine2}
                         </text>
                       )}
 
                       {/* Scope & Assignee Footer */}
-                      <text x={14} y={88} fontSize={10.5} fill="#64748b">
+                      <text
+                        x={14}
+                        y={93}
+                        fontSize={10.5}
+                        fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+                        fill="#52525b"
+                      >
                         {t("dag.nodeScopePrefix", { scope: scopePreview })}
                       </text>
                       <text
                         x={14}
-                        y={104}
+                        y={110}
                         fontSize={10.5}
                         fontWeight={assigneeName ? 600 : 400}
-                        fill={assigneeName ? "#4338ca" : "#94a3b8"}
+                        fill={assigneeName ? "#18181b" : "#a1a1aa"}
                       >
                         {assigneeName
-                          ? t("dag.nodeAssigneePrefix", { name: truncateUnits(assigneeName, 16) })
+                          ? t("dag.nodeAssigneePrefix", { name: truncateUnits(assigneeName, 20) })
                           : t("dag.nodeWaitingClaim")}
                       </text>
                       <text
                         x={NODE_W - 12}
-                        y={104}
+                        y={110}
                         textAnchor="end"
                         fontSize={10}
-                        fill="#94a3b8"
+                        fontFamily="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+                        fill="#a1a1aa"
                       >
                         L{node.layer}·#{node.lane + 1}
                       </text>
@@ -1065,46 +1399,51 @@ export default function TaskDagCanvas({
           )}
 
           {/* Subtle bottom-left helper hint */}
-          <div className="pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-white/85 backdrop-blur-xs border border-slate-200 text-[11px] text-slate-500">
+          <div className="pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 rounded-md bg-white/90 backdrop-blur-xs border border-zinc-200 text-[11px] text-zinc-500">
             {t("dag.canvasHint")}
           </div>
         </div>
 
         {/* Right Inline Detail Inspector Panel */}
         {selectedNode && selectedStatusMeta && (
-          <aside className="w-full lg:w-96 border-t lg:border-t-0 lg:border-l border-slate-200 bg-white flex flex-col max-h-[620px] overflow-y-auto shrink-0">
-            <div className="px-4 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-start justify-between gap-2 sticky top-0 z-10">
+          <aside
+            className={`w-full lg:w-96 border-t lg:border-t-0 lg:border-l border-zinc-200 bg-white flex flex-col overflow-y-auto shrink-0 ${
+              isMaximized ? "h-full max-h-full" : "max-h-[640px]"
+            }`}
+          >
+            <div className="px-4 py-3.5 border-b border-zinc-200 bg-zinc-50/70 flex items-start justify-between gap-2 sticky top-0 z-10">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span
-                    className={`px-2 py-0.5 text-xs rounded-full border font-medium ${selectedStatusMeta.color}`}
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] rounded-md border font-medium ${selectedStatusMeta.color}`}
                   >
+                    <span className={`h-1.5 w-1.5 rounded-full ${selectedStatusMeta.dotColor}`} />
                     {selectedStatusMeta.label}
                   </span>
                   {selectedPriorityMeta && (
                     <span
-                      className={`px-2 py-0.5 text-[11px] rounded-full border font-medium ${selectedPriorityMeta.className}`}
+                      className={`px-2 py-0.5 text-[11px] rounded-md border font-medium ${selectedPriorityMeta.className}`}
                     >
                       {selectedPriorityMeta.label}
                     </span>
                   )}
-                  <span className="px-2 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-600">
+                  <span className="px-2 py-0.5 text-[11px] font-mono rounded-md bg-zinc-100 border border-zinc-200 text-zinc-600 tabular-nums">
                     L{selectedNode.layer} · #{selectedNode.lane + 1}
                   </span>
                   {selectedNode.is_critical_path && (
-                    <span className="px-2 py-0.5 text-[11px] rounded-full bg-amber-100 text-amber-800 font-medium">
+                    <span className="px-2 py-0.5 text-[11px] rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-medium">
                       {t("dag.criticalBadge")}
                     </span>
                   )}
                 </div>
-                <h3 className="text-sm font-bold text-slate-900 leading-snug break-words">
+                <h3 className="text-sm font-semibold text-zinc-950 leading-snug break-words">
                   {selectedNode.title}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedNodeId(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition shrink-0"
+                className="p-1 rounded-md text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200/60 transition shrink-0"
                 title={t("dag.closeInspector")}
               >
                 <X className="w-4 h-4" />
@@ -1114,16 +1453,16 @@ export default function TaskDagCanvas({
             <div className="p-4 space-y-4 text-xs flex-1">
               {/* Task metadata */}
               {selectedFullTask?.goal_alignment && (
-                <div className="rounded-lg bg-indigo-50/70 border border-indigo-100 px-2.5 py-2 text-indigo-800">
-                  <span className="font-semibold">{t("tasks.goalAlignmentPrefix")}</span>
+                <div className="rounded-lg bg-zinc-50 border border-zinc-200 px-3 py-2 text-zinc-700">
+                  <span className="font-semibold text-zinc-900">{t("tasks.goalAlignmentPrefix")}</span>
                   {selectedFullTask.goal_alignment}
                 </div>
               )}
 
               {selectedFullTask?.description && (
                 <div className="space-y-1">
-                  <div className="font-semibold text-slate-700">{t("dag.taskDesc")}</div>
-                  <p className="text-slate-600 leading-relaxed whitespace-pre-wrap">
+                  <div className="font-semibold text-zinc-800">{t("dag.taskDesc")}</div>
+                  <p className="text-zinc-600 leading-relaxed whitespace-pre-wrap">
                     {selectedFullTask.description}
                   </p>
                 </div>
@@ -1131,10 +1470,10 @@ export default function TaskDagCanvas({
 
               {/* Assignee & Lease alerts */}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700">
-                  <UserIcon className="w-3.5 h-3.5 text-slate-500" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700">
+                  <UserIcon className="w-3.5 h-3.5 text-zinc-500" />
                   {t("dag.currentAssignee")}
-                  <strong className="font-semibold text-slate-900">
+                  <strong className="font-semibold text-zinc-950">
                     {selectedNode.claimed_by_user_name ||
                       (selectedNode.claimed_by_user_id
                         ? memberMap.get(selectedNode.claimed_by_user_id) || t("common.member")
@@ -1142,12 +1481,12 @@ export default function TaskDagCanvas({
                   </strong>
                 </span>
                 {selectedFullTask?.pending_human_publish && (
-                  <span className="px-2 py-1 rounded-lg bg-amber-100 text-amber-800 font-medium">
+                  <span className="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-medium">
                     {t("tasks.pendingHumanPublish")}
                   </span>
                 )}
                 {selectedFullTask?.is_lease_expired && (
-                  <span className="px-2 py-1 rounded-lg bg-rose-100 text-rose-700 font-medium">
+                  <span className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-medium">
                     {t("tasks.leaseExpired")}
                   </span>
                 )}
@@ -1155,8 +1494,8 @@ export default function TaskDagCanvas({
 
               {/* Conflict warnings */}
               {(selectedNode.in_conflict || selectedConflictEdges.length > 0) && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 space-y-2">
-                  <div className="font-bold text-rose-800 flex items-center gap-1.5">
+                <div className="rounded-lg bg-rose-50/80 border border-rose-200 border-l-4 border-l-rose-500 p-3 space-y-2">
+                  <div className="font-semibold text-rose-800 flex items-center gap-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>{t("dag.conflictRiskTitle")}</span>
                   </div>
@@ -1168,7 +1507,7 @@ export default function TaskDagCanvas({
                         return (
                           <div
                             key={edge.id}
-                            className="rounded-lg bg-white/90 border border-rose-100 p-2 space-y-1"
+                            className="rounded-md bg-white border border-rose-200/80 p-2 space-y-1"
                           >
                             <button
                               type="button"
@@ -1194,30 +1533,27 @@ export default function TaskDagCanvas({
 
               {/* Exclusive scopes */}
               <div className="space-y-1.5">
-                <div className="font-semibold text-slate-700 flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-amber-600" />
+                <div className="font-semibold text-zinc-800 flex items-center gap-1">
+                  <Lock className="w-3.5 h-3.5 text-zinc-500" />
                   <span>{t("dag.exclusiveScopesTitle")}</span>
                 </div>
                 {selectedNode.exclusive_scopes.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5">
                     {selectedNode.exclusive_scopes.map((scope) => (
-                      <code
-                        key={scope}
-                        className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-mono text-[11px] break-all"
-                      >
+                      <code key={scope} className="scope-chip break-all">
                         {scope}
                       </code>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-slate-400">{t("dag.noExclusiveScopes")}</div>
+                  <div className="text-zinc-400">{t("dag.noExclusiveScopes")}</div>
                 )}
               </div>
 
               {/* Upstream Dependencies */}
               <div className="space-y-1.5">
-                <div className="font-semibold text-slate-700 flex items-center gap-1">
-                  <Link2 className="w-3.5 h-3.5 text-sky-600" />
+                <div className="font-semibold text-zinc-800 flex items-center gap-1">
+                  <Link2 className="w-3.5 h-3.5 text-zinc-500" />
                   <span>{t("dag.depsTitle", { count: selectedNode.depends_on_task_ids.length })}</span>
                 </div>
                 {selectedNode.depends_on_task_ids.length > 0 ? (
@@ -1234,14 +1570,14 @@ export default function TaskDagCanvas({
                           onClick={() => {
                             if (nodeMap.has(depId)) setSelectedNodeId(depId);
                           }}
-                          className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-100 text-left transition"
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:bg-zinc-100 text-left transition"
                         >
-                          <span className="truncate text-slate-800 font-medium">{depTitle}</span>
+                          <span className="truncate text-zinc-800 font-medium">{depTitle}</span>
                           <span
-                            className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                            className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium border ${
                               depDone
-                                ? "bg-emerald-100 text-emerald-700"
-                                : "bg-indigo-100 text-indigo-700"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-white text-zinc-600 border-zinc-200"
                             }`}
                           >
                             {depDone ? t("dag.depSatisfied") : t("dag.depPending")}
@@ -1251,14 +1587,14 @@ export default function TaskDagCanvas({
                     })}
                   </div>
                 ) : (
-                  <div className="text-slate-400">{t("dag.noDeps")}</div>
+                  <div className="text-zinc-400">{t("dag.noDeps")}</div>
                 )}
               </div>
 
               {/* Child tasks */}
               {selectedNode.child_ids.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="font-semibold text-slate-700">
+                  <div className="font-semibold text-zinc-800">
                     {t("dag.childTasksTitle", { count: selectedNode.child_ids.length })}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -1272,7 +1608,7 @@ export default function TaskDagCanvas({
                           onClick={() => {
                             if (nodeMap.has(cid)) setSelectedNodeId(cid);
                           }}
-                          className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition text-left"
+                          className="px-2 py-1 rounded-md bg-zinc-100 border border-zinc-200 hover:bg-zinc-200 text-zinc-800 font-medium transition text-left"
                         >
                           {cNode?.title || cTask?.title || cid.slice(0, 8)}
                         </button>
@@ -1283,16 +1619,16 @@ export default function TaskDagCanvas({
               )}
 
               {/* Quick Actions delegated to TasksTab */}
-              <div className="pt-3 border-t border-slate-200 space-y-2">
-                <div className="font-semibold text-slate-700">{t("dag.quickActions")}</div>
+              <div className="pt-3 border-t border-zinc-200 space-y-2">
+                <div className="font-semibold text-zinc-800">{t("dag.quickActions")}</div>
                 {selectedFullTask ? (
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
                       onClick={() => onOpenDiscussion(selectedFullTask)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-indigo-200 bg-indigo-50/70 text-indigo-700 font-medium hover:bg-indigo-100 transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 bg-white text-zinc-700 font-medium hover:bg-zinc-50 transition"
                     >
-                      <MessageSquare className="w-3.5 h-3.5" />
+                      <MessageSquare className="w-3.5 h-3.5 text-zinc-500" />
                       {t("tasks.discussion")}
                     </button>
 
@@ -1300,9 +1636,9 @@ export default function TaskDagCanvas({
                       <button
                         type="button"
                         onClick={() => onOpenCreateSubtask(selectedFullTask)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition"
                       >
-                        <Split className="w-3.5 h-3.5" />
+                        <Split className="w-3.5 h-3.5 text-zinc-500" />
                         {t("tasks.splitSubtask")}
                       </button>
                     )}
@@ -1311,18 +1647,30 @@ export default function TaskDagCanvas({
                       <button
                         type="button"
                         onClick={() => onOpenDependencies(selectedFullTask)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition"
                       >
-                        <GitBranch className="w-3.5 h-3.5" />
+                        <GitBranch className="w-3.5 h-3.5 text-zinc-500" />
                         {t("tasks.editDeps")}
                       </button>
                     )}
+
+                    {selectedFullTask.status === "in_progress" &&
+                      (canRelease || selectedFullTask.claimed_by_user_id) && (
+                        <button
+                          type="button"
+                          onClick={() => void onReleaseLease(selectedFullTask)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 bg-amber-50/70 text-amber-800 hover:bg-amber-100 transition"
+                        >
+                          <Unlock className="w-3.5 h-3.5" />
+                          {t("tasks.unlock")}
+                        </button>
+                      )}
 
                     {canPublish && selectedFullTask.status === "draft" && (
                       <button
                         type="button"
                         onClick={() => void onPublish(selectedFullTask)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg bg-zinc-900 text-white font-medium hover:bg-zinc-800 transition"
                       >
                         <Play className="w-3.5 h-3.5" />
                         {selectedFullTask.pending_human_publish
@@ -1338,7 +1686,7 @@ export default function TaskDagCanvas({
                         <button
                           type="button"
                           onClick={() => void onClaim(selectedFullTask)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-sky-600 text-white font-medium hover:bg-sky-700 transition"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg bg-zinc-900 text-white font-medium hover:bg-zinc-800 transition"
                         >
                           <Lock className="w-3.5 h-3.5" />
                           {t("tasks.claimLock")}
@@ -1351,27 +1699,15 @@ export default function TaskDagCanvas({
                         <button
                           type="button"
                           onClick={() => onOpenSubmit(selectedFullTask)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700 transition"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700 transition"
                         >
                           <Send className="w-3.5 h-3.5" />
                           {t("tasks.submitWork")}
                         </button>
                       )}
-
-                    {selectedFullTask.status === "in_progress" &&
-                      (canRelease || selectedFullTask.claimed_by_user_id) && (
-                        <button
-                          type="button"
-                          onClick={() => void onReleaseLease(selectedFullTask)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-amber-300 text-amber-800 hover:bg-amber-50 transition"
-                        >
-                          <Unlock className="w-3.5 h-3.5" />
-                          {t("tasks.unlock")}
-                        </button>
-                      )}
                   </div>
                 ) : (
-                  <p className="text-slate-400">{t("dag.syncingContext")}</p>
+                  <p className="text-zinc-400">{t("dag.syncingContext")}</p>
                 )}
               </div>
             </div>

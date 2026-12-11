@@ -48,41 +48,48 @@ export default function InviteAcceptPage() {
         : t("invite.verifying");
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-lg border border-slate-200 p-8 text-center">
-        <div className="flex justify-end mb-2">
+    <div className="min-h-screen flex items-center justify-center bg-[#fafafa] bg-engineering-grid p-4">
+      <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-zinc-200 p-7 text-center">
+        <div className="flex justify-end mb-3">
           <LanguageToggle />
         </div>
-        <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
-          {joinedProject ? <CheckCircle2 className="w-7 h-7 text-emerald-600" /> : <Users className="w-6 h-6" />}
+        <div className="mx-auto mb-4 h-11 w-11 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-900 flex items-center justify-center">
+          {joinedProject ? <CheckCircle2 className="w-6 h-6 text-emerald-600" /> : <Users className="w-5 h-5" />}
         </div>
-        <h1 className="text-xl font-bold text-slate-900 mb-2">{t("invite.title")}</h1>
+        <h1 className="text-lg font-semibold text-zinc-950 mb-1.5">{t("invite.title")}</h1>
         {inviteStatus === "error" ? (
-          <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700 mb-4">
+          <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 mb-4">
             {error || t("invite.joinFailed")}
           </div>
         ) : (
-          <p className="text-sm text-slate-600 mb-4">{statusText}</p>
+          <p className="text-xs text-zinc-600 mb-5">{statusText}</p>
         )}
 
         {joinedProject && (
-          <div className="bg-slate-50 rounded-xl p-4 mb-5 text-left border border-slate-200">
-            <div className="text-xs text-slate-500">{t("invite.projectName")}</div>
-            <div className="font-semibold text-slate-900 mb-2">{joinedProject.name}</div>
-            <div className="text-xs text-slate-500">{t("invite.assignedRoles")}</div>
-            <div className="flex flex-wrap gap-1.5 mt-1">
-              {joinedProject.roles.map((r) => (
-                <span key={r} className="px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700 font-medium">
-                  {getRoleLabel(r, true)}
-                </span>
-              ))}
+          <div className="bg-zinc-50 rounded-lg p-4 mb-5 text-left border border-zinc-200 space-y-2">
+            <div>
+              <div className="text-[11px] font-medium text-zinc-500">{t("invite.projectName")}</div>
+              <div className="text-sm font-semibold text-zinc-950 mt-0.5">{joinedProject.name}</div>
+            </div>
+            <div>
+              <div className="text-[11px] font-medium text-zinc-500">{t("invite.assignedRoles")}</div>
+              <div className="flex flex-wrap gap-1.5 mt-1">
+                {joinedProject.roles.map((r) => (
+                  <span
+                    key={r}
+                    className="px-2 py-0.5 text-xs rounded-md bg-white border border-zinc-200 text-zinc-800 font-medium"
+                  >
+                    {getRoleLabel(r, true)}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         )}
 
         <button
           onClick={() => router.push(joinedProject ? `/projects/${joinedProject.id}` : "/")}
-          className="w-full py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700"
+          className="w-full py-2.5 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition"
         >
           {joinedProject ? t("invite.enterWorkspace") : t("invite.backLobby")}
         </button>

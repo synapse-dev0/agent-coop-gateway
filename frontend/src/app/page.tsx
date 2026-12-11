@@ -6,8 +6,11 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   Bot,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FolderPlus,
   Globe,
@@ -17,7 +20,6 @@ import {
   ShieldAlert,
   Sparkles,
   Target,
-  Users,
   X,
 } from "lucide-react";
 
@@ -62,6 +64,8 @@ export default function HomePage() {
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
   const [seedingTemplate, setSeedingTemplate] = useState<string | null>(null);
   const [demoEnabled, setDemoEnabled] = useState(true);
+  const [demoExpanded, setDemoExpanded] = useState(false);
+  const [showAdvancedCreate, setShowAdvancedCreate] = useState(false);
   const [showGlobalTokens, setShowGlobalTokens] = useState(false);
   const [showOAuthModal, setShowOAuthModal] = useState(false);
   const [showSystemStatus, setShowSystemStatus] = useState(false);
@@ -171,7 +175,7 @@ export default function HomePage() {
 
   const systemDotClass =
     systemStatus === null
-      ? "bg-slate-300"
+      ? "bg-zinc-300"
       : !systemStatus.database.connected ||
           (systemStatus.pubsub.mode === "redis" && !systemStatus.pubsub.connected)
         ? "bg-rose-500"
@@ -242,55 +246,60 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-              <Bot className="w-5 h-5" />
+    <div className="min-h-screen bg-[#fafafa]">
+      <header className="h-14 bg-white/95 backdrop-blur border-b border-zinc-200 sticky top-0 z-20">
+        <div className="h-full max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-8 w-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+              <Bot className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <div className="font-bold text-slate-900 leading-tight">{t("common.appName")}</div>
-              <div className="text-xs text-slate-500 truncate">{t("home.headerSubtitle")}</div>
+              <div className="text-sm font-semibold text-zinc-950 leading-tight truncate">
+                {t("common.appName")}
+              </div>
+              <div className="text-[11px] text-zinc-500 truncate hidden sm:block">
+                {t("home.headerSubtitle")}
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
             <NotificationBell />
             <LanguageToggle />
             <button
               type="button"
               onClick={() => setShowGlobalTokens(true)}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-200 transition"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-800 bg-zinc-100 hover:bg-zinc-200/80 px-2.5 py-1.5 rounded-lg border border-zinc-200 transition"
             >
-              <Globe className="w-4 h-4" />
-              {t("home.globalAgentsBtn")}
+              <Globe className="w-3.5 h-3.5 text-zinc-700" />
+              <span className="hidden md:inline">{t("home.globalAgentsBtn")}</span>
             </button>
             <button
               type="button"
               onClick={() => setShowOAuthModal(true)}
               aria-label={t("oauth.lobbyBtnAria")}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 transition"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 bg-white hover:bg-zinc-50 px-2.5 py-1.5 rounded-lg border border-zinc-200 transition"
             >
-              <Link2 className="w-4 h-4 text-indigo-600" />
-              {t("oauth.lobbyBtn")}
+              <Link2 className="w-3.5 h-3.5 text-zinc-500" />
+              <span className="hidden md:inline">{t("oauth.lobbyBtn")}</span>
             </button>
             <button
               type="button"
               onClick={() => setShowSystemStatus(true)}
               aria-label={t("system.lobbyBtnAria")}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 transition"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 bg-white hover:bg-zinc-50 px-2.5 py-1.5 rounded-lg border border-zinc-200 transition"
             >
-              <Activity className="w-4 h-4 text-indigo-600" />
-              <span>{t("system.lobbyBtn")}</span>
+              <Activity className="w-3.5 h-3.5 text-zinc-500" />
+              <span className="hidden md:inline">{t("system.lobbyBtn")}</span>
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 rounded-full shrink-0 ${systemDotClass}`}
               />
             </button>
             {user && (
-              <div className="text-right hidden sm:block">
-                <div className="text-sm font-medium text-slate-800">{user.display_name}</div>
-                <div className="text-xs text-slate-500">{user.email}</div>
+              <div className="text-right hidden lg:block pl-1 border-l border-zinc-200">
+                <div className="text-xs font-medium text-zinc-900 leading-tight">{user.display_name}</div>
+                <div className="text-[11px] text-zinc-500 leading-tight">{user.email}</div>
               </div>
             )}
             <button
@@ -298,44 +307,45 @@ export default function HomePage() {
                 clearAuthSession();
                 router.push("/login");
               }}
-              className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-950 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 transition"
             >
-              <LogOut className="w-4 h-4" />
-              {t("home.logout")}
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{t("home.logout")}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+        {/* Top Action Bar */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">{t("home.title")}</h1>
-            <p className="text-sm text-slate-500 mt-1">{t("home.subtitle")}</p>
+            <h1 className="text-xl font-semibold tracking-tight text-zinc-950">{t("home.title")}</h1>
+            <p className="text-xs text-zinc-500 mt-1">{t("home.subtitle")}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <form onSubmit={handleJoinByCode} className="flex items-center gap-2">
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <KeyRound className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-2.5" />
                 <input
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value)}
                   placeholder={t("home.invitePlaceholder")}
-                  className="pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 bg-white w-56 focus:outline-none focus:border-indigo-500"
+                  className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-zinc-300 bg-white w-52 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
                 />
               </div>
               <button
                 type="submit"
-                className="px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
+                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 transition"
               >
                 {t("home.joinProject")}
               </button>
             </form>
             <button
               onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 transition shadow-2xs"
             >
-              <FolderPlus className="w-4 h-4" />
+              <FolderPlus className="w-3.5 h-3.5" />
               {t("home.newProject")}
             </button>
           </div>
@@ -344,7 +354,7 @@ export default function HomePage() {
         {rateLimitNotice && (
           <div
             role="alert"
-            className="mb-6 rounded-xl px-4 py-3 text-sm border bg-amber-50 border-amber-200 text-amber-900 flex items-start justify-between gap-3"
+            className="rounded-xl px-4 py-3 text-xs border bg-amber-50 border-amber-200 text-amber-900 flex items-start justify-between gap-3"
           >
             <div className="flex items-start gap-2.5 min-w-0">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -352,7 +362,7 @@ export default function HomePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{t("rateLimit.bannerTitle")}</span>
                   {rateLimitNotice.bucket && (
-                    <span className="px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-medium">
+                    <span className="px-2 py-0.5 text-[11px] rounded-md bg-amber-100 text-amber-800 border border-amber-200 font-medium">
                       {t("rateLimit.bucketLabel", {
                         bucket: getRateLimitBucketLabel(rateLimitNotice.bucket),
                       })}
@@ -361,7 +371,7 @@ export default function HomePage() {
                 </div>
                 <div className="text-xs text-amber-800 flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>
+                  <span className="tabular-nums">
                     {rateLimitNotice.remainingSeconds === null
                       ? t("rateLimit.bannerGeneric")
                       : rateLimitNotice.remainingSeconds > 0
@@ -386,7 +396,7 @@ export default function HomePage() {
 
         {feedback && (
           <div
-            className={`mb-6 rounded-xl px-4 py-3 text-sm border ${
+            className={`rounded-xl px-4 py-3 text-xs border ${
               feedback.type === "ok"
                 ? "bg-emerald-50 border-emerald-200 text-emerald-800"
                 : "bg-rose-50 border-rose-200 text-rose-700"
@@ -396,91 +406,48 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Ready-made Demo Templates */}
-        {demoEnabled && (
-          <section className="mb-8 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-amber-50/60 border border-indigo-100 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-amber-500" />
-                <h2 className="text-base font-bold text-slate-900">{t("home.demoSectionTitle")}</h2>
-              </div>
-              <span className="text-xs text-slate-500">{t("home.demoSectionSubtitle")}</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {demoCards.map((demo) => (
-                <div
-                  key={demo.id}
-                  className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3 shadow-xs"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
-                        {demo.badge}
-                      </span>
-                      <h3 className="font-bold text-sm text-slate-900">{demo.title}</h3>
-                    </div>
-                    <p className="text-xs text-slate-600 leading-relaxed">{demo.desc}</p>
-                    <ul className="space-y-1 pt-1">
-                      {demo.tips.map((tip, i) => (
-                        <li key={i} className="text-xs text-slate-700 flex items-start gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{tip}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <button
-                    onClick={() => handleSeedDemo(demo.id)}
-                    disabled={seedingTemplate !== null}
-                    className="w-full py-2 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-indigo-600 transition disabled:opacity-50"
-                  >
-                    {seedingTemplate === demo.id ? t("home.demoSeeding") : t("home.demoEnter")}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
+        {/* Project Grid (shown first) */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {[1, 2].map((n) => (
-              <div key={n} className="h-44 rounded-2xl bg-white border border-slate-200 animate-pulse" />
+              <div key={n} className="h-44 rounded-xl bg-white border border-zinc-200 animate-pulse" />
             ))}
           </div>
         ) : projects.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
-            <Target className="w-10 h-10 text-indigo-500 mx-auto mb-3" />
-            <h2 className="text-lg font-semibold text-slate-800 mb-1">{t("home.emptyTitle")}</h2>
-            <p className="text-sm text-slate-500 mb-5">{t("home.emptyDesc")}</p>
+          <div className="bg-white rounded-xl border border-dashed border-zinc-300 p-12 text-center">
+            <Target className="w-8 h-8 text-zinc-400 mx-auto mb-3" />
+            <h2 className="text-sm font-semibold text-zinc-900 mb-1">{t("home.emptyTitle")}</h2>
+            <p className="text-xs text-zinc-500 mb-5 max-w-md mx-auto">{t("home.emptyDesc")}</p>
             <button
               onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 transition"
             >
-              <FolderPlus className="w-4 h-4" />
+              <FolderPlus className="w-3.5 h-3.5" />
               {t("home.emptyAction")}
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {projects.map((p) => (
               <Link
                 key={p.id}
                 href={`/projects/${p.id}`}
-                className="group block bg-white rounded-2xl border border-slate-200 p-6 hover:border-indigo-400 hover:shadow-md transition"
+                className="group block bg-white rounded-xl border border-zinc-200 p-5 hover:border-zinc-400 hover:shadow-xs transition"
               >
                 <div className="flex items-start justify-between gap-3 mb-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900 group-hover:text-indigo-700 transition">
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold text-zinc-950 group-hover:text-zinc-900 truncate">
                       {p.name}
                     </h2>
-                    {p.description && <p className="text-xs text-slate-500 mt-0.5">{p.description}</p>}
+                    {p.description && (
+                      <p className="text-xs text-zinc-500 mt-1 line-clamp-2 leading-relaxed">{p.description}</p>
+                    )}
                   </div>
-                  <div className="flex flex-wrap gap-1 justify-end">
+                  <div className="flex flex-wrap gap-1 justify-end shrink-0">
                     {p.my_roles.map((r) => (
                       <span
                         key={r}
-                        className="px-2 py-0.5 text-xs rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 font-medium"
+                        className="px-2 py-0.5 text-[11px] rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200 font-medium"
                       >
                         {getRoleLabel(r, true)}
                       </span>
@@ -488,130 +455,239 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 mb-4">
-                  <div className="text-xs font-medium text-slate-500 flex items-center gap-1 mb-1">
-                    <Target className="w-3.5 h-3.5 text-indigo-600" />
+                <div className="rounded-lg bg-zinc-50 border border-zinc-200/70 p-3 mb-4">
+                  <div className="text-[11px] font-medium text-zinc-500 flex items-center gap-1.5 mb-1">
+                    <Target className="w-3.5 h-3.5 text-zinc-700" />
                     {t("home.projectGoal")}
                   </div>
-                  <p className="text-sm text-slate-800 line-clamp-2">{p.goal}</p>
+                  <p className="text-xs text-zinc-800 line-clamp-2 leading-relaxed">{p.goal}</p>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1">
-                    <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
+                <div className="flex items-center justify-between text-xs text-zinc-500">
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
                     {t("home.constraintsCount", { count: p.constraints.length })}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-indigo-600 font-medium">
-                    <Users className="w-3.5 h-3.5" />
-                    {t("home.enterWorkspace")}
+                  <span className="inline-flex items-center gap-1 text-zinc-900 font-medium group-hover:translate-x-0.5 transition-transform">
+                    <span>{t("home.enterWorkspace").replace(/\s*→$/, "")}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
               </Link>
             ))}
           </div>
         )}
+
+        {/* Ready-made Demo Templates (shown below projects; collapsed when user already has projects) */}
+        {demoEnabled && (
+          !loading && projects.length > 0 && !demoExpanded ? (
+            <div className="rounded-xl bg-white border border-zinc-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs text-zinc-600">
+                <span className="h-6 w-6 rounded-md bg-amber-50 border border-amber-200/80 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                </span>
+                <span>{t("home.demoCompactHint")}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDemoExpanded(true)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition"
+              >
+                <ChevronDown className="w-3.5 h-3.5" />
+                {t("home.demoExpandBtn")}
+              </button>
+            </div>
+          ) : (
+            <section className="rounded-xl bg-white border border-zinc-200 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-100">
+                <div className="flex items-center gap-2">
+                  <span className="h-6 w-6 rounded-md bg-amber-50 border border-amber-200/80 flex items-center justify-center">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  </span>
+                  <h2 className="text-sm font-semibold text-zinc-950">{t("home.demoSectionTitle")}</h2>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-zinc-500 hidden sm:inline">{t("home.demoSectionSubtitle")}</span>
+                  {projects.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDemoExpanded(false)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 transition"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                      {t("home.demoCollapseBtn")}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {demoCards.map((demo) => (
+                  <div
+                    key={demo.id}
+                    className="bg-zinc-50/70 rounded-xl border border-zinc-200 p-4 flex flex-col justify-between gap-4 hover:border-zinc-300 transition"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-white text-zinc-700 border border-zinc-200">
+                          {demo.badge}
+                        </span>
+                        <h3 className="font-semibold text-sm text-zinc-950">{demo.title}</h3>
+                      </div>
+                      <p className="text-xs text-zinc-600 leading-relaxed">{demo.desc}</p>
+                      <ul className="space-y-1.5 pt-1 border-t border-zinc-200/70">
+                        {demo.tips.map((tip, i) => (
+                          <li key={i} className="text-xs text-zinc-700 flex items-start gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>{tip}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <button
+                      onClick={() => handleSeedDemo(demo.id)}
+                      disabled={seedingTemplate !== null}
+                      className="w-full py-2 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition disabled:opacity-50"
+                    >
+                      {seedingTemplate === demo.id ? t("home.demoSeeding") : t("home.demoEnter")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )
+        )}
       </main>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 my-8">
-            <h2 className="text-lg font-bold text-slate-900 mb-1">{t("home.createModalTitle")}</h2>
-            <p className="text-xs text-slate-500 mb-5">{t("home.createModalSubtitle")}</p>
+        <div
+          className="fixed inset-0 bg-zinc-950/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowCreate(false);
+          }}
+        >
+          <div className="bg-white rounded-xl border border-zinc-200 shadow-2xl max-w-xl w-full p-6 my-8">
+            <h2 className="text-base font-semibold text-zinc-950 mb-1">{t("home.createModalTitle")}</h2>
+            <p className="text-xs text-zinc-500 mb-5">{t("home.createModalSubtitle")}</p>
             <form onSubmit={handleCreateProject} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldName")}</label>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("home.fieldName")}</label>
                 <input
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={t("home.fieldNamePlaceholder")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldDescription")}</label>
-                <input
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                  {t("overview.fieldDescription")}
+                </label>
+                <textarea
+                  rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder={t("home.fieldDescriptionPlaceholder")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  placeholder={t("overview.fieldDescriptionPlaceholder")}
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldGoal")}</label>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("home.fieldGoal")}</label>
                 <textarea
                   required
                   rows={2}
                   value={goal}
                   onChange={(e) => setGoal(e.target.value)}
                   placeholder={t("home.fieldGoalPlaceholder")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldCriteria")}</label>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("home.fieldCriteria")}</label>
                 <input
                   value={successCriteria}
                   onChange={(e) => setSuccessCriteria(e.target.value)}
                   placeholder={t("home.fieldCriteriaPlaceholder")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">{t("home.fieldConstraints")}</label>
+                <label className="block text-xs font-medium text-zinc-700 mb-1.5">{t("home.fieldConstraints")}</label>
                 <textarea
                   rows={3}
                   value={constraintsText}
                   onChange={(e) => setConstraintsText(e.target.value)}
                   placeholder={t("home.fieldConstraintsPlaceholder")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 focus:border-zinc-900 focus:outline-none"
                 />
               </div>
 
-              <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5 text-sm">
-                <div className="font-medium text-slate-800 text-xs uppercase tracking-wide">
-                  {t("home.governanceTitle")}
-                </div>
-                <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={requireHumanPublish}
-                    onChange={(e) => setRequireHumanPublish(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600"
-                  />
-                  <span>{t("home.requireHumanPublish")}</span>
-                </label>
-                <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={requireHumanAccept}
-                    onChange={(e) => setRequireHumanAccept(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600"
-                  />
-                  <span>{t("home.requireHumanAccept")}</span>
-                </label>
-                <label className="flex items-center gap-2 text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={leaseAutoRelease}
-                    onChange={(e) => setLeaseAutoRelease(e.target.checked)}
-                    className="rounded border-slate-300 text-indigo-600"
-                  />
-                  <span>{t("home.leaseAutoRelease")}</span>
-                </label>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedCreate((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-950 transition"
+                >
+                  {showAdvancedCreate ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {showAdvancedCreate
+                      ? t("home.advancedToggleHide")
+                      : t("home.advancedToggleShow")}
+                  </span>
+                </button>
+
+                {showAdvancedCreate && (
+                  <div className="mt-2.5 rounded-lg bg-zinc-50 border border-zinc-200 p-3.5 space-y-2.5 text-xs">
+                    <div className="font-semibold text-zinc-800 uppercase tracking-wide text-[11px]">
+                      {t("home.governanceTitle")}
+                    </div>
+                    <label className="flex items-center gap-2 text-zinc-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={requireHumanPublish}
+                        onChange={(e) => setRequireHumanPublish(e.target.checked)}
+                        className="rounded border-zinc-300 accent-zinc-900"
+                      />
+                      <span>{t("home.requireHumanPublish")}</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-zinc-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={requireHumanAccept}
+                        onChange={(e) => setRequireHumanAccept(e.target.checked)}
+                        className="rounded border-zinc-300 accent-zinc-900"
+                      />
+                      <span>{t("home.requireHumanAccept")}</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-zinc-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={leaseAutoRelease}
+                        onChange={(e) => setLeaseAutoRelease(e.target.checked)}
+                        className="rounded border-zinc-300 accent-zinc-900"
+                      />
+                      <span>{t("home.leaseAutoRelease")}</span>
+                    </label>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50"
+                  className="px-4 py-2 text-xs font-medium rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50"
                 >
                   {t("common.cancel")}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-sm rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
+                  className="px-4 py-2 text-xs rounded-lg bg-zinc-900 text-white font-medium hover:bg-zinc-800"
                 >
                   {t("home.createSubmit")}
                 </button>

@@ -22,6 +22,7 @@ export const LOCALE_STORAGE_KEY = "acg_locale";
 interface StatusMeta {
   label: string;
   color: string;
+  dotColor: string;
 }
 
 interface CommentTypeMeta {
@@ -47,47 +48,57 @@ interface I18nContextValue {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-700 border-slate-200",
-  blocked: "bg-amber-50 text-amber-800 border-amber-200",
-  ready: "bg-sky-50 text-sky-700 border-sky-200",
-  in_progress: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  in_review: "bg-purple-50 text-purple-700 border-purple-200",
-  done: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  rejected: "bg-rose-50 text-rose-700 border-rose-200",
+  draft: "bg-zinc-100 text-zinc-700 border-zinc-200",
+  blocked: "bg-amber-50 text-amber-800 border-amber-200/80",
+  ready: "bg-sky-50 text-sky-700 border-sky-200/80",
+  in_progress: "bg-blue-50 text-blue-700 border-blue-200/80",
+  in_review: "bg-amber-50 text-amber-800 border-amber-200/80",
+  done: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+  rejected: "bg-rose-50 text-rose-700 border-rose-200/80",
+};
+
+const STATUS_DOT_COLORS: Record<string, string> = {
+  draft: "bg-zinc-400",
+  blocked: "bg-amber-500",
+  ready: "bg-sky-500",
+  in_progress: "bg-blue-500",
+  in_review: "bg-amber-500",
+  done: "bg-emerald-500",
+  rejected: "bg-rose-500",
 };
 
 const STATUS_LABELS: Record<Locale, Record<string, string>> = {
   zh: {
     draft: "草稿",
     blocked: "等待前置",
-    ready: "可认领",
+    ready: "待认领",
     in_progress: "进行中",
-    in_review: "待验收",
+    in_review: "待审核",
     done: "已完成",
-    rejected: "被打回",
+    rejected: "需修改",
   },
   en: {
     draft: "Draft",
-    blocked: "Blocked",
+    blocked: "Waiting",
     ready: "Ready",
     in_progress: "In Progress",
     in_review: "In Review",
     done: "Done",
-    rejected: "Rejected",
+    rejected: "Needs Changes",
   },
 };
 
 const ROLE_LABELS_BY_LOCALE: Record<Locale, Record<string, { full: string; short: string }>> = {
   zh: {
-    owner: { full: "创建者 (Owner)", short: "创建者" },
-    pm: { full: "项目经理 (PM)", short: "项目经理" },
-    contributor: { full: "参与方 (Contributor)", short: "参与方" },
-    reviewer: { full: "验收方 (Reviewer)", short: "验收方" },
+    owner: { full: "创建者", short: "创建者" },
+    pm: { full: "项目经理", short: "项目经理" },
+    contributor: { full: "执行成员", short: "成员" },
+    reviewer: { full: "审核人", short: "审核人" },
   },
   en: {
     owner: { full: "Owner", short: "Owner" },
-    pm: { full: "Project Manager (PM)", short: "PM" },
-    contributor: { full: "Contributor", short: "Contributor" },
+    pm: { full: "Manager", short: "Manager" },
+    contributor: { full: "Member", short: "Member" },
     reviewer: { full: "Reviewer", short: "Reviewer" },
   },
 };
@@ -198,8 +209,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const getStatusMeta = useCallback(
     (status: string): StatusMeta => {
       const label = STATUS_LABELS[locale][status] || status;
-      const color = STATUS_COLORS[status] || "bg-slate-100 text-slate-700 border-slate-200";
-      return { label, color };
+      const color = STATUS_COLORS[status] || "bg-zinc-100 text-zinc-700 border-zinc-200";
+      const dotColor = STATUS_DOT_COLORS[status] || "bg-zinc-400";
+      return { label, color, dotColor };
     },
     [locale]
   );
@@ -308,17 +320,17 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
     <div
       role="group"
       aria-label={t("common.languageToggleAria")}
-      className={`inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 text-xs font-medium shrink-0 ${className}`}
+      className={`inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100/80 p-0.5 text-xs font-medium shrink-0 ${className}`}
     >
-      <Languages className="w-3.5 h-3.5 text-slate-500 ml-1.5 mr-1 shrink-0" />
+      <Languages className="w-3.5 h-3.5 text-zinc-500 ml-1.5 mr-1 shrink-0" />
       <button
         type="button"
         onClick={() => setLocale("zh")}
         aria-pressed={locale === "zh"}
         className={`px-2 py-1 rounded-md transition ${
           locale === "zh"
-            ? "bg-white text-indigo-700 shadow-xs font-semibold"
-            : "text-slate-600 hover:text-slate-900"
+            ? "bg-white text-zinc-950 shadow-xs font-semibold"
+            : "text-zinc-500 hover:text-zinc-900"
         }`}
       >
         中文
@@ -329,8 +341,8 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
         aria-pressed={locale === "en"}
         className={`px-2 py-1 rounded-md transition ${
           locale === "en"
-            ? "bg-white text-indigo-700 shadow-xs font-semibold"
-            : "text-slate-600 hover:text-slate-900"
+            ? "bg-white text-zinc-950 shadow-xs font-semibold"
+            : "text-zinc-500 hover:text-zinc-900"
         }`}
       >
         EN

@@ -218,31 +218,32 @@ export default function TaskCommentsDrawer({
 
   return (
     <div
-      className="fixed inset-0 bg-slate-900/40 z-50 flex justify-end"
+      className="fixed inset-0 bg-zinc-950/45 backdrop-blur-xs z-50 flex justify-end"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={t("comments.dialogAria", { title: task.title })}
     >
       <div
-        className="bg-white w-full max-w-xl h-full shadow-2xl border-l border-slate-200 flex flex-col"
+        className="bg-white w-full max-w-xl h-full shadow-2xl border-l border-zinc-200 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70 space-y-2.5 shrink-0">
+        <div className="px-5 py-4 border-b border-zinc-200 bg-zinc-50/70 space-y-2.5 shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
-                  className={`px-2 py-0.5 text-xs rounded-full border font-medium ${statusMeta.color}`}
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] rounded-md border font-medium ${statusMeta.color}`}
                 >
+                  <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotColor}`} />
                   {statusMeta.label}
                 </span>
-                <span className="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full">
+                <span className="text-[11px] font-medium text-zinc-700 bg-zinc-100 border border-zinc-200 px-2 py-0.5 rounded-md">
                   {t("comments.headerBadge")}
                 </span>
               </div>
-              <h3 className="text-base font-bold text-slate-900 leading-snug break-words">
+              <h3 className="text-sm font-semibold text-zinc-950 leading-snug break-words">
                 {task.title}
               </h3>
             </div>
@@ -252,7 +253,7 @@ export default function TaskCommentsDrawer({
                 type="button"
                 onClick={() => fetchComments(true)}
                 disabled={refreshing || loading}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition disabled:opacity-50"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-950 hover:bg-zinc-200/60 transition disabled:opacity-50"
                 title={t("comments.refreshTooltip")}
               >
                 <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
@@ -260,7 +261,7 @@ export default function TaskCommentsDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-950 hover:bg-zinc-200/60 transition"
                 title={t("comments.closeTooltip")}
               >
                 <X className="w-4 h-4" />
@@ -274,10 +275,10 @@ export default function TaskCommentsDrawer({
               <button
                 type="button"
                 onClick={() => setFilterMode("all")}
-                className={`px-2.5 py-1 rounded-lg font-medium transition ${
+                className={`px-2.5 py-1 rounded-md font-medium transition tabular-nums ${
                   filterMode === "all"
-                    ? "bg-slate-900 text-white"
-                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+                    ? "bg-zinc-900 text-white"
+                    : "bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-100"
                 }`}
               >
                 {t("comments.filterAll", { count: comments.length })}
@@ -285,10 +286,10 @@ export default function TaskCommentsDrawer({
               <button
                 type="button"
                 onClick={() => setFilterMode("unresolved")}
-                className={`px-2.5 py-1 rounded-lg font-medium transition ${
+                className={`px-2.5 py-1 rounded-md font-medium transition tabular-nums ${
                   filterMode === "unresolved"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+                    ? "bg-zinc-900 text-white"
+                    : "bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-100"
                 }`}
               >
                 {t("comments.filterUnresolved", { count: unresolvedCount })}
@@ -296,17 +297,17 @@ export default function TaskCommentsDrawer({
               <button
                 type="button"
                 onClick={() => setFilterMode("attention")}
-                className={`px-2.5 py-1 rounded-lg font-medium transition ${
+                className={`px-2.5 py-1 rounded-md font-medium transition tabular-nums ${
                   filterMode === "attention"
                     ? "bg-amber-600 text-white"
-                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
+                    : "bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-100"
                 }`}
               >
                 {t("comments.filterAttention")}
                 {attentionCount > 0 ? t("comments.attentionUnresolved", { count: attentionCount }) : ""}
               </button>
             </div>
-            <span className="text-[11px] text-slate-400">{t("comments.realtimeHint")}</span>
+            <span className="text-[11px] text-zinc-400">{t("comments.realtimeHint")}</span>
           </div>
         </div>
 
@@ -325,18 +326,18 @@ export default function TaskCommentsDrawer({
         )}
 
         {/* Comments timeline */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 bg-slate-50/40">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3 bg-[#fafafa]">
           {loading ? (
-            <div className="py-16 text-center text-sm text-slate-500">
+            <div className="py-16 text-center text-xs text-zinc-500">
               {t("comments.loading")}
             </div>
           ) : visibleComments.length === 0 ? (
-            <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-8 text-center space-y-2 my-6">
-              <MessageSquare className="w-7 h-7 text-slate-400 mx-auto" />
-              <div className="text-sm font-medium text-slate-700">
+            <div className="rounded-xl bg-white border border-dashed border-zinc-300 p-8 text-center space-y-2 my-6">
+              <MessageSquare className="w-7 h-7 text-zinc-400 mx-auto" />
+              <div className="text-xs font-semibold text-zinc-800">
                 {comments.length === 0 ? t("comments.emptyNone") : t("comments.emptyFiltered")}
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
+              <p className="text-xs text-zinc-500 leading-relaxed max-w-sm mx-auto">
                 {comments.length === 0 ? t("comments.emptyNoneDesc") : t("comments.emptyFilteredDesc")}
               </p>
             </div>
@@ -349,12 +350,12 @@ export default function TaskCommentsDrawer({
               const isToggling = Boolean(togglingIds[comment.id]);
 
               const cardBorderClass = comment.resolved
-                ? "bg-slate-50/90 border-slate-200"
+                ? "bg-zinc-50/90 border-zinc-200"
                 : comment.comment_type === "blocker"
-                  ? "bg-white border-rose-200 shadow-xs"
+                  ? "bg-white border-rose-200 border-l-4 border-l-rose-500"
                   : comment.comment_type === "contract_change_request"
-                    ? "bg-white border-amber-200 shadow-xs"
-                    : "bg-white border-slate-200 shadow-xs";
+                    ? "bg-white border-amber-200 border-l-4 border-l-amber-500"
+                    : "bg-white border-zinc-200";
 
               return (
                 <div
@@ -364,25 +365,25 @@ export default function TaskCommentsDrawer({
                   {/* Top row: Author + Source Badge + Type Badge */}
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-bold text-slate-900">
+                      <span className="text-xs font-semibold text-zinc-950">
                         {comment.author_user_name || t("comments.defaultAuthor")}
                         {isMine ? t("common.youSuffix") : ""}
                       </span>
 
                       {isAgent ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
-                          <Bot className="w-3 h-3" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-md bg-zinc-900 text-zinc-100 font-medium">
+                          <Bot className="w-3 h-3 text-emerald-400" />
                           {comment.author_agent_name || t("comments.defaultAgent")}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200">
                           <UserIcon className="w-3 h-3" />
                           {t("common.webUi")}
                         </span>
                       )}
 
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-full border font-medium ${typeMeta.color}`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-md border font-medium ${typeMeta.color}`}
                       >
                         {renderTypeIcon(comment.comment_type)}
                         {typeMeta.label}
@@ -401,20 +402,20 @@ export default function TaskCommentsDrawer({
                             : t("comments.resolveTooltip")
                           : t("comments.resolveForbiddenTooltip")
                       }
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border font-medium shrink-0 transition ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-md border font-medium shrink-0 transition ${
                         comment.resolved
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                          : "bg-white text-slate-600 border-slate-300 hover:border-emerald-400 hover:text-emerald-700"
+                          : "bg-white text-zinc-600 border-zinc-300 hover:border-emerald-400 hover:text-emerald-700"
                       } disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
                       {comment.resolved ? (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                           <span>{t("comments.resolvedBadge")}</span>
                         </>
                       ) : (
                         <>
-                          <Circle className="w-3.5 h-3.5" />
+                          <Circle className="w-3 h-3" />
                           <span>{isToggling ? t("comments.resolving") : t("comments.markResolved")}</span>
                         </>
                       )}
@@ -423,22 +424,22 @@ export default function TaskCommentsDrawer({
 
                   {/* Comment body */}
                   <div
-                    className={`text-sm whitespace-pre-wrap break-words leading-relaxed ${
-                      comment.resolved ? "text-slate-500" : "text-slate-800"
+                    className={`text-xs whitespace-pre-wrap break-words leading-relaxed ${
+                      comment.resolved ? "text-zinc-500" : "text-zinc-800"
                     }`}
                   >
                     {comment.content}
                   </div>
 
                   {/* Footer timestamp */}
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400 pt-0.5 tabular-nums">
                     <span>{formatDateTime(comment.created_at)}</span>
                     {comment.resolved && canToggleResolve && (
                       <button
                         type="button"
                         disabled={isToggling}
                         onClick={() => handleToggleResolved(comment)}
-                        className="text-slate-500 hover:text-indigo-600 hover:underline disabled:opacity-50"
+                        className="font-sans text-zinc-500 hover:text-zinc-900 hover:underline disabled:opacity-50"
                       >
                         {t("comments.reopen")}
                       </button>
@@ -454,12 +455,12 @@ export default function TaskCommentsDrawer({
         {/* Composer footer */}
         <form
           onSubmit={handleSubmit}
-          className="px-5 py-4 border-t border-slate-200 bg-white space-y-3 shrink-0"
+          className="px-5 py-4 border-t border-zinc-200 bg-white space-y-3 shrink-0"
         >
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-700">{t("comments.selectType")}</span>
-              <span className="text-[11px] text-slate-400">{t("comments.postingAs")}</span>
+              <span className="text-xs font-medium text-zinc-700">{t("comments.selectType")}</span>
+              <span className="text-[11px] text-zinc-400">{t("comments.postingAs")}</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {COMMENT_TYPES.map((ct) => {
@@ -470,7 +471,7 @@ export default function TaskCommentsDrawer({
                     key={ct}
                     type="button"
                     onClick={() => setCommentType(ct)}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border font-medium transition ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border font-medium transition ${
                       active ? meta.activeColor : `${meta.color} hover:opacity-90`
                     }`}
                   >
@@ -480,7 +481,7 @@ export default function TaskCommentsDrawer({
                 );
               })}
             </div>
-            <p className="text-[11px] text-slate-500">{getCommentTypeMeta(commentType).hint}</p>
+            <p className="text-[11px] text-zinc-500">{getCommentTypeMeta(commentType).hint}</p>
           </div>
 
           <div>
@@ -499,16 +500,16 @@ export default function TaskCommentsDrawer({
               placeholder={
                 canRead ? placeholderByType[commentType] : t("comments.noPermissionPlaceholder")
               }
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 disabled:bg-slate-100"
+              className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm text-zinc-950 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 disabled:bg-zinc-100"
             />
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-slate-400">{t("comments.notifyHint")}</span>
+            <span className="text-[11px] text-zinc-400">{t("comments.notifyHint")}</span>
             <button
               type="submit"
               disabled={!canRead || submitting || !content.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Send className="w-3.5 h-3.5" />
               {submitting ? t("comments.sending") : t("comments.send")}
