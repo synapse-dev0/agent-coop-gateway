@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, GitBranch, ShieldCheck, Terminal } from "lucide-react";
 
 import { getApiBase } from "@/lib/api";
@@ -17,7 +17,12 @@ function escapeDoubleQuotes(value: string): string {
 
 export default function CliQuickstartCard({ project }: Props) {
   const { t } = useI18n();
-  const apiBase = getApiBase();
+  const [apiBase, setApiBase] = useState<string>(() => getApiBase() || "http://localhost:8100");
+  useEffect(() => {
+    if (!getApiBase() && typeof window !== "undefined" && window.location?.origin) {
+      setApiBase(window.location.origin);
+    }
+  }, []);
 
   const [runMode, setRunMode] = useState<"installed" | "module">("installed");
   const [taskId, setTaskId] = useState("");

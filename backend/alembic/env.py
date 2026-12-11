@@ -5,17 +5,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from alembic import context
 from app.config import settings
-from app.database import run_migration_transaction
+from app.database import normalize_database_url, run_migration_transaction
 from app.models import Base
 
 
 def database_url():
-    url = make_url(settings.database_url)
-    if url.drivername == "sqlite":
-        return url.set(drivername="sqlite+aiosqlite")
-    if url.drivername == "postgresql":
-        return url.set(drivername="postgresql+asyncpg")
-    return url
+    return make_url(normalize_database_url(settings.database_url))
 
 
 def run_migrations(connection: Connection) -> None:

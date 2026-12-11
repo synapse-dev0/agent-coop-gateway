@@ -1,0 +1,57 @@
+name: Publish CLI to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "cli-v*"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Lint and test CLI
+        working-directory: backend
+        run: |
+          uv sync --python 3.12
+          uv run ruff check ../cli
+          PYTHONPATH=../cli uv run pytest ../cli/tests -v
+
+      - name: Build distribution
+        working-directory: cli
+        run: uv build
+
+      - name: Verify package metadata
+        working-directory: cli
+        run: uv run --with twine twine check dist/*
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-dist
+          path: cli/dist/
+
+  publish:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/agent-coop-cli
+    permissions:
+      id-token: write
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: cli-dist
+          path: dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

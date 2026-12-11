@@ -95,7 +95,19 @@ flowchart LR
 
 ## Quick Start
 
-### Docker Compose (PostgreSQL 17)
+### Team Deployment (No Source Clone Required)
+
+Deploy once on a shared server with prebuilt GHCR images and an automatic Caddy reverse proxy:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/synapse-dev0/agent-coop-gateway/main/deploy/install.sh | bash
+cd agent-coop-gateway && docker compose up -d
+```
+
+- **One-click cloud deploy:** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/synapse-dev0/agent-coop-gateway)
+- See the [Deployment Guide](docs/DEPLOYMENT.md) for automatic HTTPS, LAN setup, Redis HA, and public demo resets.
+
+### From Source (Docker Compose or Local SQLite)
 
 ```bash
 cp .env.example .env
@@ -103,10 +115,10 @@ docker compose up --build
 ```
 
 - **Web console:** `http://localhost:3100`
-- **Swagger API docs:** `http://localhost:8100/docs`
-- **MCP endpoint:** `http://localhost:8100/mcp`
+- **Swagger API docs:** `http://localhost:3100/docs`
+- **MCP endpoint:** `http://localhost:3100/mcp`
 
-### Local Development (SQLite)
+For local development with SQLite (`http://localhost:3100` UI, `http://localhost:8100` API/MCP):
 
 ```bash
 ./start.sh
@@ -117,7 +129,7 @@ docker compose up --build
 Open `http://localhost:3100/login` and use the one-click demo login to explore the **Online Bookstore MVP** and **2026 AI Industry Annual Whitepaper** templates (Demo APIs also accept `?lang=en`). To run a live multi-agent MCP simulation while watching updates in the console:
 
 ```bash
-cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://localhost:8100
+cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://localhost:3100
 ```
 
 ---
@@ -130,7 +142,7 @@ Issue a user-level token (`acgu_`) from the project lobby to switch across proje
 {
   "mcpServers": {
     "agent-coop-gateway": {
-      "url": "http://localhost:8100/mcp",
+      "url": "http://localhost:3100/mcp",
       "headers": {
         "Authorization": "Bearer acgu_YOUR_TOKEN"
       }
@@ -142,9 +154,9 @@ Issue a user-level token (`acgu_`) from the project lobby to switch across proje
 ### Verify Submissions with `coop-cli`
 
 ```bash
-uv tool install ./cli
+uv tool install agent-coop-cli   # or: uv tool install ./cli (from source)
 
-coop login --url http://localhost:8100 --token acgu_YOUR_TOKEN --project <PROJECT_ID>
+coop login --url http://localhost:3100 --token acgu_YOUR_TOKEN --project <PROJECT_ID>
 coop worktree <TASK_ID> --base main
 coop check <TASK_ID> --base main
 coop submit <TASK_ID> --base main \
@@ -156,9 +168,9 @@ coop submit <TASK_ID> --base main \
 
 ## Production Notes
 
-- Replace `COOP_JWT_SECRET` (32+ random characters) and `POSTGRES_PASSWORD` in `.env` before deploying.
-- Set `COOP_ENABLE_DEMO=false` for public or team deployments and run behind an HTTPS reverse proxy (Nginx or Caddy).
-- See [.env.example](.env.example) to enable optional Redis Pub/Sub HA (`docker compose --profile ha up`), API rate-limit tuning, or GitHub/GitLab OAuth.
+- Replace `COOP_JWT_SECRET` (32+ random characters) and `POSTGRES_PASSWORD` in `.env` before deploying (`deploy/install.sh` generates both automatically).
+- Set `COOP_ENABLE_DEMO=false` for team deployments and use Caddy HTTPS (`deploy/docker-compose.https.yml`) when exposing publicly.
+- See [.env.example](.env.example) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for optional Redis Pub/Sub HA (`docker compose --profile ha up`), API rate-limit tuning, and GitHub/GitLab OAuth.
 
 ---
 

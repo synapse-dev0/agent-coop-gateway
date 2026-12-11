@@ -1,0 +1,13 @@
+{$COOP_SITE_ADDRESS::8080} {
+	@backend path /api/* /mcp /mcp/* /health /health/* /docs /docs/* /redoc /openapi.json
+	handle @backend {
+		reverse_proxy {$COOP_BACKEND_UPSTREAM:backend:8000} {
+			flush_interval -1
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	handle {
+		reverse_proxy {$COOP_FRONTEND_UPSTREAM:frontend:3000}
+	}
+}

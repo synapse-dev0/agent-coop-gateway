@@ -1,10 +1,18 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const CONFIGURED_API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
 
 const TOKEN_KEY = "acg_access_token";
 const USER_KEY = "acg_user";
 
 export function getApiBase(): string {
-  return API_BASE;
+  return CONFIGURED_API_BASE;
+}
+
+export function getPublicApiUrl(): string {
+  if (CONFIGURED_API_BASE) return CONFIGURED_API_BASE;
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return window.location.origin;
+  }
+  return "http://localhost:8100";
 }
 
 export function getStoredToken(): string | null {
@@ -98,7 +106,7 @@ export async function apiFetch<T>(
     }
   }
 
-  const resp = await fetch(`${API_BASE}${path}`, {
+  const resp = await fetch(`${CONFIGURED_API_BASE}${path}`, {
     ...options,
     headers,
   });

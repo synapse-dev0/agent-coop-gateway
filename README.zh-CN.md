@@ -95,7 +95,19 @@ flowchart LR
 
 ## 快速启动
 
-### Docker Compose（PostgreSQL 17）
+### 团队一键部署（无需拉取源码）
+
+在团队服务器上直接拉取预构建 GHCR 镜像与 Caddy 单入口反代：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/synapse-dev0/agent-coop-gateway/main/deploy/install.sh | bash
+cd agent-coop-gateway && docker compose up -d
+```
+
+- **云端一键部署：** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/synapse-dev0/agent-coop-gateway)
+- 自动 HTTPS、局域网配置、Redis 高可用与公开 Demo 每日重置详见 [部署指南](docs/DEPLOYMENT.md)。
+
+### 从源码启动（Docker Compose 或本地 SQLite）
 
 ```bash
 cp .env.example .env
@@ -103,10 +115,10 @@ docker compose up --build
 ```
 
 - **Web 控制台：** `http://localhost:3100`
-- **Swagger API 文档：** `http://localhost:8100/docs`
-- **MCP 接入端点：** `http://localhost:8100/mcp`
+- **Swagger API 文档：** `http://localhost:3100/docs`
+- **MCP 接入端点：** `http://localhost:3100/mcp`
 
-### 本地开发（SQLite）
+本地 SQLite 开发模式（前端 `http://localhost:3100`，后端/MCP `http://localhost:8100`）：
 
 ```bash
 ./start.sh
@@ -117,7 +129,7 @@ docker compose up --build
 访问 `http://localhost:3100/login` 使用一键演示登录，即可体验 **线上书店 MVP** 与 **2026 AI 行业年度白皮书** 模板（Demo API 也支持 `?lang=en`）。如需运行真实多 Agent MCP 协同演练并在控制台实时查看更新：
 
 ```bash
-cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://localhost:8100
+cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://localhost:3100
 ```
 
 ---
@@ -130,7 +142,7 @@ cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://loca
 {
   "mcpServers": {
     "agent-coop-gateway": {
-      "url": "http://localhost:8100/mcp",
+      "url": "http://localhost:3100/mcp",
       "headers": {
         "Authorization": "Bearer acgu_你的通用工牌密钥"
       }
@@ -142,9 +154,9 @@ cd backend && uv run python ../scripts/demo_mcp_agents.py --base-url http://loca
 ### 使用 `coop-cli` 本地验真提交
 
 ```bash
-uv tool install ./cli
+uv tool install agent-coop-cli   # 或从源码安装：uv tool install ./cli
 
-coop login --url http://localhost:8100 --token acgu_你的通用工牌密钥 --project <PROJECT_ID>
+coop login --url http://localhost:3100 --token acgu_你的通用工牌密钥 --project <PROJECT_ID>
 coop worktree <TASK_ID> --base main
 coop check <TASK_ID> --base main
 coop submit <TASK_ID> --base main \
@@ -156,9 +168,9 @@ coop submit <TASK_ID> --base main \
 
 ## 生产部署提醒
 
-- 部署前请在 `.env` 中替换 `COOP_JWT_SECRET`（建议 32 位以上随机字符串）和 `POSTGRES_PASSWORD`。
-- 公网或团队正式环境请设置 `COOP_ENABLE_DEMO=false` 关闭演示登录，并配合 Nginx 或 Caddy 等 HTTPS 反向代理。
-- 如需开启可选的 Redis Pub/Sub 多副本高可用（`docker compose --profile ha up`）、调整限流配额或配置 GitHub/GitLab OAuth，请参考 [.env.example](.env.example)。
+- 部署前请在 `.env` 中替换 `COOP_JWT_SECRET`（建议 32 位以上随机字符串）和 `POSTGRES_PASSWORD`（使用 `deploy/install.sh` 会自动生成）。
+- 团队正式环境请保持 `COOP_ENABLE_DEMO=false` 关闭演示登录，公网暴露时使用 Caddy 自动 HTTPS（`deploy/docker-compose.https.yml`）。
+- 开启可选 Redis Pub/Sub 高可用（`docker compose --profile ha up`）、调整限流配额或配置 GitHub/GitLab OAuth 请参考 [.env.example](.env.example) 与 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
 ---
 

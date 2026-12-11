@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-coop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-coop_gateway}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-coop} -d ${POSTGRES_DB:-coop_gateway}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    profiles: ["ha"]
+
+  backend:
+    image: ghcr.io/synapse-dev0/agent-coop-gateway-backend:${COOP_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      COOP_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-coop}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-coop_gateway}
+      COOP_JWT_SECRET: ${COOP_JWT_SECRET:?Set COOP_JWT_SECRET in .env}
+      COOP_PUBLIC_BASE_URL: ${COOP_PUBLIC_URL:-http://localhost:8080}
+      COOP_FRONTEND_BASE_URL: ${COOP_PUBLIC_URL:-http://localhost:8080}
+      COOP_CORS_ORIGINS: ${COOP_CORS_ORIGINS:-${COOP_PUBLIC_URL:-http://localhost:8080}}
+      COOP_ENABLE_DEMO: ${COOP_ENABLE_DEMO:-false}
+      COOP_REDIS_URL: ${COOP_REDIS_URL:-}
+      COOP_RATE_LIMIT_ENABLED: ${COOP_RATE_LIMIT_ENABLED:-true}
+      COOP_RATE_LIMIT_DEFAULT_RPM: ${COOP_RATE_LIMIT_DEFAULT_RPM:-300}
+      COOP_RATE_LIMIT_AUTH_RPM: ${COOP_RATE_LIMIT_AUTH_RPM:-30}
+      COOP_RATE_LIMIT_WEBHOOK_RPM: ${COOP_RATE_LIMIT_WEBHOOK_RPM:-120}
+      COOP_RATE_LIMIT_TRUST_PROXY_HEADERS: ${COOP_RATE_LIMIT_TRUST_PROXY_HEADERS:-true}
+      COOP_GITHUB_OAUTH_CLIENT_ID: ${COOP_GITHUB_OAUTH_CLIENT_ID:-}
+      COOP_GITHUB_OAUTH_CLIENT_SECRET: ${COOP_GITHUB_OAUTH_CLIENT_SECRET:-}
+      COOP_GITHUB_OAUTH_BASE_URL: ${COOP_GITHUB_OAUTH_BASE_URL:-https://github.com}
+      COOP_GITHUB_OAUTH_API_BASE_URL: ${COOP_GITHUB_OAUTH_API_BASE_URL:-https://api.github.com}
+      COOP_GITLAB_OAUTH_CLIENT_ID: ${COOP_GITLAB_OAUTH_CLIENT_ID:-}
+      COOP_GITLAB_OAUTH_CLIENT_SECRET: ${COOP_GITLAB_OAUTH_CLIENT_SECRET:-}
+      COOP_GITLAB_OAUTH_BASE_URL: ${COOP_GITLAB_OAUTH_BASE_URL:-https://gitlab.com}
+      COOP_OAUTH_STATE_TTL_SECONDS: ${COOP_OAUTH_STATE_TTL_SECONDS:-600}
+    volumes:
+      - upload_data:/app/data/uploads
+    healthcheck:
+      test: ["CMD", "uv", "run", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    image: ghcr.io/synapse-dev0/agent-coop-gateway-frontend:${COOP_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${COOP_PORT:-8080}:8080"
+    environment:
+      COOP_SITE_ADDRESS: ${COOP_SITE_ADDRESS:-:8080}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+
+volumes:
+  pg_data:
+  upload_data:
+  caddy_data:
+  caddy_config:

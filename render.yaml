@@ -1,0 +1,25 @@
+databases:
+  - name: coop-db
+    plan: free
+    databaseName: coop_gateway
+    user: coop
+
+services:
+  - type: web
+    name: agent-coop-gateway
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/Dockerfile.allinone
+    dockerContext: .
+    healthCheckPath: /health/ready
+    envVars:
+      - key: COOP_JWT_SECRET
+        generateValue: true
+      - key: COOP_DATABASE_URL
+        fromDatabase:
+          name: coop-db
+          property: connectionString
+      - key: COOP_ENABLE_DEMO
+        value: "true"
+      - key: COOP_RATE_LIMIT_TRUST_PROXY_HEADERS
+        value: "true"

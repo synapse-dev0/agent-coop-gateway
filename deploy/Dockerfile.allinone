@@ -1,0 +1,38 @@
+FROM node:24-bookworm-slim AS frontend-builder
+WORKDIR /app
+
+ARG NEXT_PUBLIC_API_URL=""
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM caddy:2-alpine AS caddy-bin
+
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+
+WORKDIR /app/backend
+
+COPY --from=frontend-builder /usr/local/bin/node /usr/local/bin/node
+COPY --from=caddy-bin /usr/bin/caddy /usr/local/bin/caddy
+
+COPY backend/pyproject.toml ./
+RUN uv sync --no-dev --python 3.12
+
+COPY backend/app ./app
+COPY backend/alembic.ini ./
+COPY backend/alembic ./alembic
+
+COPY --from=frontend-builder /app/.next/standalone /app/frontend
+COPY --from=frontend-builder /app/.next/static /app/frontend/.next/static
+
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY deploy/allinone-entrypoint.sh /usr/local/bin/allinone-entrypoint.sh
+RUN chmod +x /usr/local/bin/allinone-entrypoint.sh && mkdir -p /app/backend/data/uploads
+
+ENV PORT=8080
+EXPOSE 8080
+
+ENTRYPOINT ["/usr/local/bin/allinone-entrypoint.sh"]

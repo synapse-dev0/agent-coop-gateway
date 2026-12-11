@@ -6,8 +6,27 @@ build-backend = "setuptools.build_meta"
 name = "agent-coop-cli"
 version = "1.0.0"
 description = "Local worktrees and verified submissions for Agent Coop Gateway"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Agent Coop Gateway Contributors" }]
 requires-python = ">=3.12"
 dependencies = []
+keywords = ["mcp", "ai-agents", "collaboration", "git-worktree", "cli"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Version Control :: Git",
+]
+
+[project.urls]
+Homepage = "https://github.com/synapse-dev0/agent-coop-gateway"
+Repository = "https://github.com/synapse-dev0/agent-coop-gateway"
+Issues = "https://github.com/synapse-dev0/agent-coop-gateway/issues"
+Changelog = "https://github.com/synapse-dev0/agent-coop-gateway/blob/main/CHANGELOG.md"
 
 [project.scripts]
 coop = "coop_cli.main:main"
